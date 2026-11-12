@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>売上・運営管理</title>
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap');
+400;500;700&family=DM+Mono:wght@400;500&display=swap');
 :root{--bg:#f3f2ee;--bg2:#ffffff;--bg3:#ecebe6;--border:#e1dfd8;--accent:#2f74d0;--accent2:#6d52e0;--green:#1d9e75;--yellow:#b07d00;--red:#d14343;--text:#1f2329;--text2:#6b7280;--text3:#9aa1ad;}
 *{box-sizing:border-box;margin:0;padding:0;}
 body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
@@ -154,8 +154,9 @@ tbody td{padding:10px 12px;color:var(--text);}
 .export-icon{font-size:26px;}
 .store-select-wrap{display:flex;align-items:center;gap:8px;}
 .store-select-wrap select{background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:5px 10px;color:var(--text);font-size:12px;font-family:'Noto Sans JP',sans-serif;outline:none;cursor:pointer;}
-#toast{position:fixed;bottom:22px;right:22px;background:var(--green);color:#fff;padding:11px 18px;border-radius:10px;font-size:13px;font-weight:600;opacity:0;transform:translateY(10px);transition:all .25s;z-index:9999;pointer-events:none;}
+#toast{position:fixed;bottom:22px;right:22px;max-width:calc(100vw - 44px);box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--green);color:#fff;padding:11px 18px;border-radius:10px;font-size:13px;font-weight:600;opacity:0;transform:translateY(10px);transition:all .25s;z-index:10001;pointer-events:none;}
 #toast.show{opacity:1;transform:translateY(0);}
+#toast.error{background:#991b1b;}
 .tag-list{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;}
 .tag{display:inline-flex;align-items:center;gap:4px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:12px;}
 .tag-del{background:none;border:none;color:var(--red);cursor:pointer;font-size:14px;line-height:1;padding:0 2px;}
@@ -166,9 +167,18 @@ tbody td{padding:10px 12px;color:var(--text);}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media print{body{background:#fff!important;color:#000!important;}.sidebar,.topbar,.btn,.modal-close,.no-print,#toast{display:none!important;}.main{margin-left:0!important;}.modal-overlay{display:block!important;position:static!important;background:#fff!important;}.modal{border:none!important;background:#fff!important;color:#000!important;max-height:none!important;width:100%!important;padding:0!important;}.print-area *{color:#000!important;background:#fff!important;border-color:#ccc!important;}}
 @media(max-width:768px){
-  .sidebar{transform:translateX(-100%);transition:transform .25s ease;}
+  .sidebar{transform:translateX(-100%);transition:transform .25s ease;height:100dvh;bottom:auto;}
+  .sidebar .nav{min-height:0;}
+  .sidebar-footer{flex-shrink:0;}
   .sidebar.open{transform:translateX(0);}
-  .main{margin-left:0!important;}
+  .main{margin-left:0!important;min-width:0;width:100%;}
+  .content{min-width:0;padding:12px;}
+  .topbar{padding:8px 10px;height:auto;min-height:54px;flex-wrap:wrap;gap:8px;}
+  .topbar-right{flex-wrap:wrap;min-width:0;}
+  .kpi-grid,.summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .form-grid,.form-grid-3,.form-grid-4{grid-template-columns:minmax(0,1fr);}
+  #page-dashboard>div[style*="grid-template-columns"]{grid-template-columns:minmax(0,1fr)!important;}
+  .card{min-width:0;overflow-x:auto;}
   #hamburger-btn{display:block!important;}
   #sidebar-overlay{display:block;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:99;opacity:0;pointer-events:none;transition:opacity .25s;}
   #sidebar-overlay.open{opacity:1;pointer-events:auto;}
@@ -191,16 +201,23 @@ tbody td{padding:10px 12px;color:var(--text);}
 .xls-og{display:flex;gap:14px;max-width:560px;flex-wrap:wrap;}
 .xls-box{flex:1;min-width:200px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:12px 16px;}
 </style>
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="dom-safety.js"></script>
+<script src="auth-client.js"></script>
 </head>
 <body>
+
+<div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <div id="login-screen">
   <div class="login-box">
     <div class="login-logo"><div class="mark">PRAY HIRA</div><h1>売上・運営管理</h1><p>業務管理システム</p></div>
-    <div class="login-err" id="login-err">IDまたはパスワードが違います</div>
-    <div class="form-group" style="margin-bottom:12px;"><label class="form-label">ログインID</label><input type="text" class="form-input" id="login-id" placeholder="ID" autocomplete="username"></div>
+    <p><a href="https://tanakapray-web.github.io/-/auth-onboarding/index.html">初回設定・パスワード再設定</a></p>
+    <div class="login-err" id="login-err">メールアドレスまたはパスワードを確認してください</div>
+    <div class="form-group" style="margin-bottom:12px;"><label class="form-label">メールアドレス</label><input type="email" class="form-input" id="login-id" placeholder="メールアドレス" autocomplete="username"></div>
     <div class="form-group" style="margin-bottom:20px;"><label class="form-label">パスワード</label><input type="password" class="form-input" id="login-pw" placeholder="パスワード" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"></div>
-    <button class="btn btn-primary" style="width:100%;padding:11px;" onclick="doLogin()">ログイン</button>
+    <button id="login-submit" class="btn btn-primary" style="width:100%;padding:11px;" onclick="doLogin()">ログイン</button>
     <div style="text-align:center;margin-top:16px;font-size:12px;color:var(--text2);">アカウントがない場合は管理者にお問い合わせください</div>
   </div>
 </div>
@@ -365,7 +382,7 @@ tbody td{padding:10px 12px;color:var(--text);}
         <div class="form-section">
           <div class="form-section-title">基本情報</div>
           <div class="form-grid">
-            <div class="form-group"><label class="form-label">年月 *</label><input type="month" class="form-input" id="mr-month" onchange="autoFillMonthly()"></div>
+            <div class="form-group"><label class="form-label">年月 *</label><input type="month" class="form-input" id="mr-month" onchange="captureMonthlyBase();autoFillMonthly()"></div>
             <div class="form-group"><label class="form-label">報告日 *</label><input type="date" class="form-input" id="mr-report-date"></div>
             <div class="form-group"><label class="form-label">担当者</label><input type="text" class="form-input" id="mr-manager" readonly></div>
             <div class="form-group"><label class="form-label">店舗</label><input type="text" class="form-input" id="mr-store" readonly></div>
@@ -414,7 +431,7 @@ tbody td{padding:10px 12px;color:var(--text);}
           <div class="form-group" style="margin-bottom:10px;"><label class="form-label">5. 課題・改善点</label><textarea class="form-textarea" id="mr-issue"></textarea></div>
           <div class="form-group"><label class="form-label">6. 来月の活動予定</label><textarea class="form-textarea" id="mr-next"></textarea></div>
         </div>
-        <div class="btn-row"><button class="btn btn-primary" onclick="saveMonthly()">💾 保存</button><button class="btn btn-ghost" onclick="autoFillMonthly()">🔄 デイリーから再集計</button></div>
+        <div class="btn-row"><button class="btn btn-primary" onclick="saveMonthly()">💾 保存</button><button class="btn btn-ghost" onclick="autoFillMonthly()">🔄 日報から参考集計</button></div>
       </div>
     </div>
 
@@ -481,6 +498,7 @@ tbody td{padding:10px 12px;color:var(--text);}
     </div>
 
     <div class="page" id="page-export">
+      <div class="card" style="padding:16px;margin-bottom:16px;"><h3>日報売上の締め集計</h3><p>指定月の日報売上を同一時点で集計します。予定売上・予算・会計上の締めロックは含みません。</p><input type="month" id="close-month" aria-label="締め集計の年月"><button class="btn btn-primary" id="close-create" onclick="createClosingSnapshot()">締め集計を作成</button><button class="btn btn-ghost" id="close-download" onclick="downloadClosingSnapshot()" disabled>結果をJSON保存</button><pre id="close-result" role="status" style="white-space:pre-wrap;"></pre></div>
       <div class="page-header"><h1>エクスポート</h1></div>
       <div class="export-card"><div class="export-icon">📊</div><div class="export-info"><div class="export-title">売上データ CSV</div></div><div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end;"><select class="form-select" id="export-sales-month" style="width:160px;"><option value="">すべての月</option></select><button class="btn btn-primary" onclick="exportSalesCSV()">⬇️ CSV</button></div></div>
       <div class="export-card"><div class="export-icon">🗂️</div><div class="export-info"><div class="export-title">日報データ CSV</div></div><div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end;"><select class="form-select" id="export-daily-month" style="width:160px;"><option value="">すべての月</option></select><button class="btn btn-primary" onclick="exportDailyCSV()">⬇️ CSV</button></div></div>
@@ -605,98 +623,161 @@ tbody td{padding:10px 12px;color:var(--text);}
   <div class="modal modal-sm"><div class="modal-header"><div class="modal-title" id="store-modal-title">店舗追加</div><button class="modal-close" onclick="closeModal('store-modal')">✕</button></div><div class="form-group" style="margin-bottom:12px;"><label class="form-label">部署名 *</label><input type="text" class="form-input" id="sm-deptname" placeholder="例: 月輪SM・HRP"></div><div class="form-group" style="margin-bottom:16px;"><label class="form-label">所属事業部</label><select class="form-input" id="sm-division"><option value="">未設定</option></select></div><input type="hidden" id="sm-edit-id"><div class="btn-row"><button class="btn btn-primary" onclick="saveStore()">保存</button><button class="btn btn-ghost" onclick="closeModal('store-modal')">キャンセル</button></div></div>
 </div>
 <!-- USER MODAL -->
-<div class="modal-overlay" id="user-modal">
-  <div class="modal modal-sm"><div class="modal-header"><div class="modal-title" id="user-modal-title">ユーザー追加</div><button class="modal-close" onclick="closeModal('user-modal')">✕</button></div><div class="form-grid" style="margin-bottom:14px;"><div class="form-group"><label class="form-label">氏名 *</label><input type="text" class="form-input" id="um-name"></div><div class="form-group"><label class="form-label">ログインID *</label><input type="text" class="form-input" id="um-id"></div><div class="form-group"><label class="form-label">パスワード *</label><input type="password" class="form-input" id="um-pw" placeholder="編集時は空欄で変更なし"></div><div class="form-group"><label class="form-label">所属店舗 *（複数選択可）</label>
-  <div id="um-store-checks" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding:10px;background:var(--bg3);border:1px solid var(--border);border-radius:7px;max-height:160px;overflow-y:auto;"></div>
-  <input type="hidden" id="um-store">
-</div><div class="form-group"><label class="form-label">所属事業部（複数選択可）</label><div id="um-division-checks" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding:10px;background:var(--bg3);border:1px solid var(--border);border-radius:7px;"></div></div><div class="form-group"><label class="form-label">役職</label><input type="text" class="form-input" id="um-position"></div><div class="form-group"><label class="form-label">権限 *</label><select class="form-select" id="um-role"><option value="general">一般</option><option value="manager">マネジャー</option><option value="admin">管理者</option></select></div></div><input type="hidden" id="um-edit-id"><div class="btn-row"><button class="btn btn-primary" onclick="saveUser()">保存</button><button class="btn btn-ghost" onclick="closeModal('user-modal')">キャンセル</button></div></div>
-</div>
-
-<div id="toast">✓ 保存しました</div>
+<div class="modal-overlay" id="user-modal"><div class="modal"><p>アカウント管理は安全な管理手順で行います。</p><button onclick="closeModal('user-modal')">閉じる</button></div></div>
 
 <script>
-const SUPABASE_URL='https://nxaepscqkxpldvunbhri.supabase.co';
-const SUPABASE_KEY='sb_publishable_9sDcDJjq0wCdAP_9AkEXeQ_tvectEFa';
-
-async function sbFetch(path,method='GET',body=null){
-  const opts={method,headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY,'Prefer':'return=representation'}};
-  if(body)opts.body=JSON.stringify(body);
-  const res=await fetch(SUPABASE_URL+'/rest/v1/'+path,opts);
-  if(!res.ok){const e=await res.text();console.error('Supabase error:',e);return null;}
+const _initialSalesMarkup = document.getElementById('app').innerHTML;
+const _initialSalesModals = [...document.querySelectorAll('.modal-overlay')].map(el=>({id:el.id,markup:el.innerHTML}));
+window.appAuth = SafeAuth.create({app:'sales',config:window.APP_CONFIG,
+  supabaseFactory:(window.APP_CONFIG?.environment==='test' && ['localhost','127.0.0.1'].includes(location.hostname)) ? window.__SAFE_TEST_SUPABASE_FACTORY__ || window.supabase?.createClient : window.supabase?.createClient,
+  onSignedOut:reason=>clearSalesState(reason)});
+function salesNoticeText(value,fallback){try{return String(value?.message||value||fallback);}catch{return fallback;}}
+function showSalesNotice(message,isError=false){
+  const text=salesNoticeText(message,isError?'操作に失敗しました':'操作を完了しました');
+  try{
+    let el=document.getElementById('toast');
+    if(!el){el=document.createElement('div');el.id='toast';document.body.appendChild(el);}
+    clearTimeout(el._noticeTimer);
+    el.setAttribute('role',isError?'alert':'status');
+    el.setAttribute('aria-live',isError?'assertive':'polite');
+    el.setAttribute('aria-atomic','true');
+    el.classList.toggle('error',isError);
+    el.textContent=isError?text:'✓ '+text;
+    el.classList.add('show');
+    const timer=setTimeout(()=>{try{if(el._noticeTimer!==timer)return;el.classList.remove('show');el.textContent='';}catch{}},isError?6000:2500);
+    el._noticeTimer=timer;
+  }catch{
+    // Native alerts render plain text and remain visible if the notice DOM is unavailable.
+    try{window.alert(text);}catch{}
+  }
+}
+function showAppError(error){showSalesNotice(error,true);try{showLoading(false);}catch{}}
+async function sbFetch(path,method='GET',body=null,extraHeaders={}){
+  const res=await appAuth.request(path,{method,headers:extraHeaders,...(body!==null?{body:JSON.stringify(body)}:{})});
   const text=await res.text();return text?JSON.parse(text):null;
 }
-async function sbGet(table,query=''){return await sbFetch(table+'?'+query);}
-async function sbInsert(table,data){return await sbFetch(table,'POST',data);}
-async function sbUpdate(table,query,data){return await sbFetch(table+'?'+query,'PATCH',data);}
-async function sbDelete(table,query){return await sbFetch(table+'?'+query,'DELETE');}
-async function sbUpsert(table,data){
-  const opts={method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY,'Prefer':'resolution=merge-duplicates,return=representation'}};
-  opts.body=JSON.stringify(data);
-  const res=await fetch(SUPABASE_URL+'/rest/v1/'+table,opts);
-  const text=await res.text();return text?JSON.parse(text):null;
+async function sbGet(table,query=''){
+  const params=new URLSearchParams(query), rows=[], seen=new Set();
+  const user=appAuth.context()?.profile?.auth_user_id, epoch=globalThis._salesLoadEpoch;
+  const assertCurrent=()=>{if(!user||appAuth.context()?.profile?.auth_user_id!==user||globalThis._salesLoadEpoch!==epoch)throw new Error('ログイン状態が変わりました。');};
+  // Deterministic ordering and server-reported totals handle caps smaller than a page.
+  // Changed totals or duplicate IDs fail visibly rather than publishing a partial sum.
+  if(params.has('limit')||params.has('offset'))throw new Error('一覧の取得範囲を確認してください。');
+  const order=params.get('order');params.set('order',order?order+(/(^|,)id(\.|,|$)/.test(order)?'':',id'):'id');
+  let total=null;
+  for(let page=0;page<10000;page++){
+    assertCurrent();params.set('offset',String(rows.length));params.set('limit','500');
+    const response=await appAuth.request(table+'?'+params.toString(),{headers:{Prefer:'count=exact'}});
+    const batch=await response.json();assertCurrent();
+    const match=/^(?:\d+-\d+|\*)\/(\d+)$/.exec(response.headers.get('Content-Range')||'');
+    if(!Array.isArray(batch)||!match)throw new Error('一覧の件数を確認できません。再読み込みしてください。');
+    const count=Number(match[1]);
+    if(total!==null&&total!==count)throw new Error('取得中にデータが変わりました。再読み込みしてください。');
+    total=count;
+    for(const row of batch){if(row.id==null||seen.has(String(row.id)))throw new Error('一覧の整合性を確認できません。再読み込みしてください。');seen.add(String(row.id));rows.push(row);}
+    if(rows.length===total){const features={daily:'daily',monthly:'monthly',cleaning_masters:'cleaning',cleaning_monthly:'cleaning',sales_overrides:'sales_overrides'};return features[table]?rows.filter(r=>appAuth.canSales(r.store_id,features[table],false)):rows;}
+    if(!batch.length||rows.length>total)throw new Error('一覧を最後まで取得できません。再読み込みしてください。');
+  }
+  throw new Error('一覧が大きすぎます。取得範囲を見直してください。');
 }
+async function sbInsert(table,data){return sbFetch(table,'POST',data);}
+async function sbUpdate(table,query,data,revision){return sbFetch(table+'?'+query,'PATCH',data,['daily','monthly'].includes(table)?SafeAuth.revisionHeaders(revision):{});}
+async function sbDelete(table,query){if(['daily','monthly'].includes(table))throw new SafeAuth.AccessError('初回再開では削除を停止しています。訂正は編集から行ってください。');const id=new URLSearchParams(query).get('id')?.slice(3);const row=db[table]?.find(r=>r.id===id);return sbFetch(table+'?'+query,'DELETE',null,['daily','monthly'].includes(table)?SafeAuth.revisionHeaders(row?.pray_revision):{});}
+async function sbUpsert(table,data){return sbFetch(table,'POST',data,{'Prefer':'resolution=merge-duplicates,return=representation'});}
 
 const DEF_CATS=['定期','スポット','新スポット','その他','商品'];
 const DEF_ROUTES=['DH','コールセンター','リピート','リコール','他部署紹介','他店紹介','お客様紹介','クレアス','ポスティング','DM','HP','その他','穴吹','湖光'];
 let db={stores:[],users:[],daily:[],monthly:[],cats:{service:[...DEF_CATS],route:[...DEF_ROUTES],division:[]},cleaning_masters:[],cleaning_monthly:[],sales_overrides:[]};
 let currentUser=null,activeStoreFilter='all',activeInputStore='';
+let currentSalesPage='dashboard';
+function salesPageFeatures(page){const map={daily:['daily'],'monthly-report':['monthly'],cleaning:['cleaning'],'daily-list':['daily'],'monthly-list':['monthly'],'store-routes':['routes'],budget:['budgets'],'sales-list':['daily','sales_overrides','schedule_lookup'],'sales-summary':['daily','cleaning','sales_overrides','schedule_lookup','budgets'],dashboard:['daily','monthly','cleaning','budgets'],export:['daily','monthly','cleaning']};return map[page]||[];}
+function salesPageAllowed(page){if(page==='dashboard')return true;if(page==='admin-users')return appAuth.context()?.access_admin?.can_manage_access===true;if(page==='admin-settings')return appAuth.context()?.sales?.can_manage_settings===true;if(page.startsWith('admin-'))return false;const write=['daily','monthly-report'].includes(page);return db.stores.some(s=>salesPageFeatures(page).some(f=>appAuth.canSales(s.id,f,write)));}
+function requireSalesFeature(storeId,feature){appAuth.assertSales(storeId,feature,true);}
+
 let pendingSchedules=[]; // スケジュールから読み込んだデータ一時保存
 let pendingSTChiefs=[]; // STスタッフ一時保存
 let pendingPartStaff=[]; // パート出勤予定一時保存
+let editingDailyRevision=null,monthlyEditBase=null;
 let editingDailyId=null; // 編集中の日報ID（nullなら新規作成）
 
 async function loadDB(){
+  const loadEpoch=globalThis._salesLoadEpoch=(globalThis._salesLoadEpoch||0)+1;
+  const loadUser=appAuth.context()?.profile?.auth_user_id;
+  const assertCurrentLoad=()=>{if(loadEpoch!==globalThis._salesLoadEpoch||!appAuth.context()||appAuth.context()?.profile?.auth_user_id!==loadUser)throw new Error('ログイン状態が変わりました。');};
   showLoading(true);
   try{
+    await appAuth.refreshContext();assertCurrentLoad();
     const [stores,users,daily,monthly,cats,cm,cmo]=await Promise.all([
       sbGet('stores','order=sort_order,created_at'),
-      sbGet('users','order=created_at'),
+      Promise.resolve([appAuth.context().profile]),
       sbGet('daily','order=date.desc'),
       sbGet('monthly','order=month.desc'),
       sbGet('cats','id=eq.1'),
       sbGet('cleaning_masters','order=sort_order,id'),
       sbGet('cleaning_monthly','')
     ]);
-    db.stores=stores||[];
+    assertCurrentLoad();
+    const directory=stores||[];
+    const [routes,budgets]=await Promise.all(['routes','budgets'].map(feature=>appAuth.readStoreDetails(feature,directory.filter(store=>appAuth.canSales(store.id,feature,false)).map(store=>store.id))));
+    assertCurrentLoad();
+    db.stores=directory.map(store=>({...store,routes:routes.find(row=>row.id===store.id)?.routes||[],budgets:budgets.find(row=>row.id===store.id)?.budgets||{}}));
     db.users=(users||[]).map(u=>({...u,store_ids:u.store_ids||[u.store_id].filter(Boolean)}));
     db.daily=(daily||[]).map(d=>({...d,serviceRows:d.service_rows||[],stRows:d.st_rows||[],partRows:d.part_rows||[],storeId:d.store_id,createdAt:d.created_at}));
     db.monthly=(monthly||[]).map(m=>({...m,storeId:m.store_id,reportDate:m.report_date,zatsuRate:m.zatsu_rate,newContract:m.new_contract,newContractAmt:m.new_contract_amt,referralRcv:m.referral_rcv}));
     db.cleaning_masters=cm||[];
     db.cleaning_monthly=cmo||[];
     if(cats&&cats[0]){db.cats={service:cats[0].service||DEF_CATS,route:cats[0].route||DEF_ROUTES,division:cats[0].division||[],fm_stores:cats[0].fm_stores||[],division_features:cats[0].division_features||{}};}
-    if(!db.stores.length){
-      await sbInsert('stores',{id:'s1',name:'プレイ平店',dept:'サービスマスター事業部',created_at:today()});
-      await sbInsert('users',{id:'a1',name:'管理者',login_id:'admin',pw:'admin123',store_id:'s1',dept:'管理部',position:'管理者',role:'admin',created_at:today()});
-      await sbInsert('cats',{id:1,service:DEF_CATS,route:DEF_ROUTES});
-      await loadDB();return;
-    }
-  }catch(e){console.error('loadDB error:',e);}
-  showLoading(false);
+  }catch(e){if(loadEpoch===globalThis._salesLoadEpoch)showAppError(e);throw e;}finally{if(loadEpoch===globalThis._salesLoadEpoch)showLoading(false);}
 }
 
-function showLoading(show){let el=document.getElementById('loading-overlay');if(!el){el=document.createElement('div');el.id='loading-overlay';el.style.cssText='position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:9999;font-size:14px;color:var(--text2);';el.innerHTML='<div style="text-align:center"><div style="font-size:28px;margin-bottom:12px;">⏳</div>読み込み中...</div>';document.body.appendChild(el);}el.style.display=show?'flex':'none';}
+function showLoading(show){
+  let el=document.getElementById('loading-overlay');
+  if(!el){
+    el=document.createElement('div');el.id='loading-overlay';
+    el.style.cssText='position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:9999;font-size:14px;color:var(--text2);';
+    el.innerHTML='<div style="text-align:center"><div style="font-size:28px;margin-bottom:12px;">⏳</div><div role="status">読み込み中...</div><button type="button" id="loading-logout-btn" class="btn btn-ghost" style="margin-top:20px;">ログアウト</button></div>';
+    el.querySelector('#loading-logout-btn').addEventListener('click',()=>{void doLogout();});
+    document.body.appendChild(el);
+  }
+  el.querySelector('#loading-logout-btn').hidden=!appAuth.context();
+  el.style.display=show?'flex':'none';
+}
 function today(){return new Date().toISOString().split('T')[0];}
 function thisMonth(){return new Date().toISOString().slice(0,7);}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 function fy(n){return'¥'+(Number(n)||0).toLocaleString('ja-JP');}
 function gs(id){return db.stores.find(s=>s.id===id)||{name:'—'};}
-function toast(msg='保存しました'){const t=document.getElementById('toast');t.textContent='✓ '+msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
+function toast(msg='保存しました'){showSalesNotice(msg);}
 const RL={admin:'管理者',manager:'マネジャー',general:'一般'};
 const RB={admin:'pill-red',manager:'pill-yellow',general:'pill-blue'};
 
 // ===== 認証 =====
-async function doLogin(){
-  const id=document.getElementById('login-id').value.trim(),pw=document.getElementById('login-pw').value;
-  await loadDB();
-  const u=db.users.find(u=>(u.login_id||u.loginId)===id&&u.pw===pw);
-  if(!u){document.getElementById('login-err').style.display='block';return;}
-  document.getElementById('login-err').style.display='none';
-  currentUser={...u,loginId:u.login_id||u.loginId,storeId:u.store_id||u.storeId};
-  sessionStorage.setItem('ds',currentUser.loginId);
-  startApp();
+function applySalesProfile(context){const u=context.profile;currentUser={...u,loginId:u.email,storeId:u.store_id,storeIds:u.store_ids};}
+function clearSalesState(reason){
+  const loadingOverlay=document.getElementById('loading-overlay');if(loadingOverlay)loadingOverlay.style.display='none';
+  globalThis._salesLoadEpoch=(globalThis._salesLoadEpoch||0)+1;
+  currentSalesPage='dashboard';
+  currentUser=null;activeStoreFilter='all';activeInputStore='';editingDailyId=null;editingDailyRevision=null;monthlyEditBase=null;window._dailyCloseSnapshot=null;
+  pendingSchedules=[];pendingSTChiefs=[];pendingPartStaff=[];dashScope='mine';_dragIdx=null;_ssRendering=false;
+  db={stores:[],users:[],daily:[],monthly:[],cats:{service:[],route:[],division:[]},cleaning_masters:[],cleaning_monthly:[],sales_overrides:[]};
+  window._salesListAll=[];
+  document.getElementById('app').innerHTML=_initialSalesMarkup;
+  document.getElementById('app').style.display='none';
+  for(const item of _initialSalesModals){const el=document.getElementById(item.id);el.innerHTML=item.markup;el.classList.remove('open');}
+  document.getElementById('login-screen').style.display='flex';document.getElementById('login-pw').value='';
+  let storageClearFailed=false;for(const key of ['ds','pb_uid']){try{sessionStorage.removeItem(key);}catch{storageClearFailed=true;}}
+  if(reason){const el=document.getElementById('login-err');el.textContent=reason;el.style.display='block';}
+  if(storageClearFailed)throw new Error('端末内の保存情報を消去できません。画面を閉じてください。');
 }
-function doLogout(){currentUser=null;sessionStorage.removeItem('ds');document.getElementById('app').style.display='none';document.getElementById('login-screen').style.display='flex';document.getElementById('login-id').value='';document.getElementById('login-pw').value='';}
-async function tryRestore(){const sid=sessionStorage.getItem('ds');if(!sid)return false;await loadDB();const u=db.users.find(u=>(u.login_id||u.loginId)===sid);if(!u)return false;currentUser={...u,loginId:u.login_id||u.loginId,storeId:u.store_id||u.storeId};return true;}
+async function doLogin(){
+  const button=document.getElementById('login-submit');if(button.disabled)return;button.disabled=true;
+  document.getElementById('login-err').style.display='none';
+  try{applySalesProfile(await appAuth.signIn(document.getElementById('login-id').value,document.getElementById('login-pw').value));document.getElementById('login-pw').value='';await loadDB();startApp();}
+  catch(e){const el=document.getElementById('login-err');el.textContent=e.message;el.style.display='block';showLoading(false);}
+  finally{button.disabled=false;}
+}
+async function doLogout(){try{await appAuth.signOut();}catch(e){const el=document.getElementById('login-err');el.textContent=e.message;el.style.display='block';}}
+async function tryRestore(){const context=await appAuth.restore();if(!context)return false;applySalesProfile(context);await loadDB();return true;}
 
 function startApp(){
   document.getElementById('login-screen').style.display='none';document.getElementById('app').style.display='block';
@@ -710,22 +791,7 @@ function startApp(){
   document.getElementById('filter-month').value=thisMonth();document.getElementById('filter-daily-month').value=thisMonth();document.getElementById('admin-filter-month').value=thisMonth();
   showPage('dashboard');
 }
-function getUserFeatures(){
-  const r=currentUser.role;
-  const divs=currentUser.divisions||[];
-  const features=db.cats.division_features||{};
-  const inputSet=new Set();const viewSet=new Set();
-  divs.forEach(div=>{
-    const df=features[div]||{};
-    (df.input||[]).forEach(k=>inputSet.add(k));
-    (df.view||[]).forEach(k=>viewSet.add(k));
-  });
-  // 設定がない・事業部未設定の場合はデフォルト全機能
-  if(!divs.length||(!inputSet.size&&!viewSet.size)){
-    return{input:['daily','monthly-report','cleaning'],view:['sales-list','sales-summary','daily-list','monthly-list']};
-  }
-  return{input:[...inputSet],view:[...viewSet]};
-}
+function getUserFeatures(){return {input:['daily','monthly-report'].filter(p=>salesPageAllowed(p)),view:['cleaning','sales-list','sales-summary','daily-list','monthly-list'].filter(p=>salesPageAllowed(p))};}
 function toggleSidebar(){
   const sb=document.getElementById('main-sidebar');
   const ov=document.getElementById('sidebar-overlay');
@@ -751,94 +817,26 @@ function buildSidebar(activePage){
   const inputItems=[
     canInput('daily')?ni('daily','📝','デイリーレポート'):'',
     canInput('monthly-report')?ni('monthly-report','📋','月間運営報告'):'',
-    canInput('cleaning')?ni('cleaning','🧽','売上報告(FM)'):'',
+    '',
   ].filter(Boolean).join('');
   if(inputItems)h+=`<div class="nav-label">入力</div>${inputItems}`;
   const viewItems=[
+    canView('cleaning')?ni('cleaning','🧽','売上報告(FM)'):'',
     canView('sales-list')?ni('sales-list','📈','売上予定一覧'):'',
     canView('sales-summary')?ni('sales-summary','📊','売上予定合計'):'',
     canView('daily-list')?ni('daily-list','🗂️','日報一覧'):'',
     canView('monthly-list')?ni('monthly-list','📑','月間報告一覧'):'',
   ].filter(Boolean).join('');
   if(viewItems)h+=`<div class="nav-label">閲覧</div>${viewItems}`;
-  if(r!=='general')h+=`<div class="nav-label">ツール</div>${ni('export','⬇️','エクスポート')}${ni('store-routes','🛣️','経路設定')}${ni('budget','💰','予算設定')}`;
-  if(r==='admin')h+=`<div class="nav-label">管理者</div>${ni('admin-stores','🏢','部署管理')}${ni('admin-users','👥','アカウント管理')}${ni('admin-settings','⚙️','マスタ設定')}`;
+  if(salesPageAllowed('export')||salesPageAllowed('store-routes')||salesPageAllowed('budget'))h+=`<div class="nav-label">ツール</div>${salesPageAllowed('export')?ni('export','⬇️','エクスポート'):''}${salesPageAllowed('store-routes')?ni('store-routes','🛣️','経路設定'):''}${salesPageAllowed('budget')?ni('budget','💰','予算設定'):''}`;
+  if(salesPageAllowed('admin-users')||salesPageAllowed('admin-settings'))h+='<div class="nav-label">管理者</div>'+(salesPageAllowed('admin-users')?ni('admin-users','👥','アクセス管理'):'')+(salesPageAllowed('admin-settings')?ni('admin-settings','⚙️','マスタ設定'):'');
   document.getElementById('sidebar-nav').innerHTML=h;
   document.getElementById('nav-'+activePage)?.classList.add('active');
 }
-function ni(id,icon,label){return`<div class="nav-item" id="nav-${id}" onclick="showPage('${id}')"><span class="nav-icon">${icon}</span>${label}</div>`;}
-function getStoresForPageFeature(pageId){
-  // このページを使う事業部の店舗だけ返す
-  const features=db.cats.division_features||{};
-  const myIds=currentUser.store_ids||currentUser.storeIds||[currentUser.storeId].filter(Boolean);
-  const myStores=db.stores.filter(s=>myIds.includes(s.id));
-  // 入力系か閲覧系かを判定
-  const inputPages=['daily','monthly-report','cleaning'];
-  const viewPages=['sales-list','sales-summary','daily-list','monthly-list'];
-  const group=inputPages.includes(pageId)?'input':viewPages.includes(pageId)?'view':null;
-  if(!group)return{input:myStores,view:myStores};
-  // このページを持つ事業部を抽出
-  const allowedDivs=Object.entries(features)
-    .filter(([div,df])=>(df[group]||[]).includes(pageId))
-    .map(([div])=>div);
-  if(!allowedDivs.length)return{input:myStores,view:myStores};
-  // ユーザーの店舗 × 許可事業部の店舗 の交差
-  const allowed=myStores.filter(s=>allowedDivs.includes(s.division));
-  return{input:allowed,view:allowed};
-}
-function updateFiltersForPage(pageId){
-  const r=currentUser.role;
-  const myIds=currentUser.store_ids||currentUser.storeIds||[currentUser.storeId].filter(Boolean);
-  const myStores=db.stores.filter(s=>myIds.includes(s.id));
-  const {input:inputStores,view:viewStores}=getStoresForPageFeature(pageId);
-  const viewEl=document.getElementById('global-store-filter');
-  const inputEl=document.getElementById('input-store-filter');
-  if(!viewEl||!inputEl)return;
-  // 閲覧フィルター更新
-  const viewList=(r==='admin'||r==='manager')?
-    (viewStores.length?viewStores:myStores):
-    viewStores.filter(s=>myIds.includes(s.id));
-  const prevView=viewEl.value;
-  viewEl.innerHTML=(r==='admin'?'<option value="all">全店舗</option>':'')+
-    viewList.map(s=>`<option value="${s.id}">${s.name}${s.dept?' '+s.dept:''}</option>`).join('');
-  if(viewList.find(s=>s.id===prevView))viewEl.value=prevView;
-  activeStoreFilter=viewEl.value;
-  // 入力フィルター更新
-  const inputList=(r==='admin'||r==='manager')?
-    (inputStores.length?inputStores:myStores):
-    inputStores.filter(s=>myIds.includes(s.id));
-  const prevInput=inputEl.value;
-  inputEl.innerHTML=inputList.map(s=>`<option value="${s.id}">${s.name}${s.dept?' '+s.dept:''}</option>`).join('');
-  if(inputList.find(s=>s.id===prevInput))inputEl.value=prevInput;
-  else if(inputList.length)inputEl.value=inputList[0].id;
-  activeInputStore=inputEl.value;
-  updateStoreDisplay();
-}
-function buildStoreFilter(){
-  const r=currentUser.role;
-  document.getElementById('store-filter-wrap').style.display='flex';
-  const myIds=currentUser.store_ids||currentUser.storeIds||[currentUser.storeId].filter(Boolean);
-  const myStores=db.stores.filter(s=>myIds.includes(s.id));
-
-  if(r==='admin'||r==='manager'){
-    // 閲覧: 全店舗
-    document.getElementById('global-store-filter').innerHTML='<option value="all">全店舗</option>'+db.stores.map(s=>`<option value="${s.id}">${s.name}${s.dept?' '+s.dept:''}</option>`).join('');
-    // 入力: 登録店のみ
-    document.getElementById('input-store-filter').innerHTML=myStores.map(s=>`<option value="${s.id}">${s.name}${s.dept?' '+s.dept:''}</option>`).join('');
-  } else {
-    // general: 閲覧も入力も登録店のみ
-    document.getElementById('global-store-filter').innerHTML=myStores.map(s=>`<option value="${s.id}">${s.name}${s.dept?' '+s.dept:''}</option>`).join('');
-    document.getElementById('input-store-filter').innerHTML=myStores.map(s=>`<option value="${s.id}">${s.name}${s.dept?' '+s.dept:''}</option>`).join('');
-  }
-
-  // デフォルト選択
-  if(myStores.length>0){
-    activeStoreFilter=r==='admin'?'all':myStores[0].id;
-    activeInputStore=myStores[0].id;
-    document.getElementById('global-store-filter').value=activeStoreFilter;
-    document.getElementById('input-store-filter').value=activeInputStore;
-  }
-}
+function ni(id,icon,label){return`<div class="nav-item" id="nav-${DomSafety.text(id)}" onclick="showPage(${DomSafety.eventArg(id)})"><span class="nav-icon">${DomSafety.text(icon)}</span>${DomSafety.text(label)}</div>`;}
+function getStoresForPageFeature(pageId){const fs=salesPageFeatures(pageId);return{view:db.stores.filter(s=>fs.some(f=>appAuth.canSales(s.id,f,false))),input:db.stores.filter(s=>fs.some(f=>appAuth.canSales(s.id,f,true)))};}
+function updateFiltersForPage(pageId){const lists=getStoresForPageFeature(pageId),viewEl=document.getElementById('global-store-filter'),inputEl=document.getElementById('input-store-filter');if(!viewEl||!inputEl)return;const oldView=activeStoreFilter,oldInput=activeInputStore;viewEl.replaceChildren();inputEl.replaceChildren();if(lists.view.length){const all=document.createElement('option');all.value='all';all.textContent='閲覧可能な全店舗';viewEl.appendChild(all);}for(const [el,list] of [[viewEl,lists.view],[inputEl,lists.input]])for(const s of list){const option=document.createElement('option');option.value=s.id;option.textContent=s.name+(s.dept?' '+s.dept:'');el.appendChild(option);}activeStoreFilter=lists.view.some(s=>s.id===oldView)?oldView:(lists.view.length?'all':'');activeInputStore=lists.input.some(s=>s.id===oldInput)?oldInput:(lists.input[0]?.id||'');viewEl.value=activeStoreFilter;inputEl.value=activeInputStore;inputEl.disabled=!lists.input.length;viewEl.disabled=!lists.view.length;updateStoreDisplay();}
+function buildStoreFilter(){document.getElementById('store-filter-wrap').style.display='flex';updateFiltersForPage('dashboard');}
 function onInputFilterChange(){
   activeInputStore=document.getElementById('input-store-filter').value;
   // 入力を変えたら閲覧も同じ店舗に連動
@@ -857,7 +855,7 @@ function onInputFilterChange(){
   if(activePage){const id=activePage.id.replace('page-','');
     if(id==='cleaning')initCleaningPage();
     else if(id==='dashboard')renderDashboard();
-    else if(id==='sales-list')renderSalesList().catch(console.error);
+    else if(id==='sales-list')renderSalesList().catch(showAppError);
     else if(id==='daily-list')renderDailyList();
     else if(id==='monthly-list')renderMonthlyList();
   }
@@ -867,7 +865,7 @@ function onViewFilterChange(){
   activeStoreFilter=document.getElementById('global-store-filter').value;
   // 閲覧を変えたら入力も同じ店舗に連動（全店舗以外）
   const inputSel=document.getElementById('input-store-filter');
-  if(inputSel&&activeStoreFilter&&activeStoreFilter!=='all'){
+  if(inputSel&&activeStoreFilter&&activeStoreFilter!=='all'&&getStoresForPageFeature(currentSalesPage).input.some(s=>s.id===activeStoreFilter)){
     inputSel.value=activeStoreFilter;
     activeInputStore=activeStoreFilter;
   }
@@ -876,7 +874,7 @@ function onViewFilterChange(){
   if(!activePage)return;
   const id=activePage.id.replace('page-','');
   if(id==='dashboard')renderDashboard();
-  else if(id==='sales-list')renderSalesList().catch(console.error);
+  else if(id==='sales-list')renderSalesList().catch(showAppError);
   else if(id==='daily-list')renderDailyList();
   else if(id==='monthly-list')renderMonthlyList();
   else if(id==='admin-sales')renderAdminSales();
@@ -885,7 +883,7 @@ function onViewFilterChange(){
 }
 function updateStoreDisplay(){
   let viewName='';
-  if(activeStoreFilter==='all'){viewName='全店舗';}
+  if(activeStoreFilter==='all'){viewName='閲覧可能な全店舗';}
   else{const st=db.stores.find(s=>s.id===activeStoreFilter)||{};viewName=(st.name||'—')+((st.dept&&st.dept.trim())?' '+st.dept.trim():'');}
   const ist=db.stores.find(s=>s.id===activeInputStore)||{};
   const inputName=(ist.name||'—')+((ist.dept&&ist.dept.trim())?' '+ist.dept.trim():'');
@@ -895,7 +893,7 @@ function updateStoreDisplay(){
     if(viewName===inputName||activeStoreFilter==='all'){
       banner.textContent=inputName;
     } else {
-      banner.innerHTML=`閲覧: <span style="color:var(--accent)">${viewName}</span>&nbsp;&nbsp;入力: <span style="color:var(--green)">${inputName}</span>`;
+      banner.innerHTML=`閲覧: <span style="color:var(--accent)">${DomSafety.text(viewName)}</span>&nbsp;&nbsp;入力: <span style="color:var(--green)">${DomSafety.text(inputName)}</span>`;
     }
   }
   const dStore=document.getElementById('d-store');if(dStore)dStore.value=inputStoreName();
@@ -904,17 +902,8 @@ function updateStoreDisplay(){
 const PT={'dashboard':'ダッシュボード','daily':'デイリーレポート入力','monthly-report':'月間運営報告','cleaning':'売上報告(FM)','sales-list':'売上予定一覧','sales-summary':'売上予定合計','daily-list':'日報一覧','monthly-list':'月間報告一覧','export':'エクスポート','store-routes':'スポット獲得経路の設定','budget':'予算設定','admin-stores':'店舗管理','admin-users':'アカウント管理','admin-settings':'マスタ設定'};
 function showPage(id){
   const r=currentUser.role;
-  // 管理者メニューはadminのみ
-  if(['admin-stores','admin-users','admin-sales','admin-settings'].includes(id)&&r!=='admin')return;
-  // 入力・閲覧ページは事業部機能設定でチェック（一般ユーザーも設定次第でアクセス可）
-  const featurePages=['daily','monthly-report','cleaning','sales-list','sales-summary','daily-list','monthly-list'];
-  if(featurePages.includes(id)&&r==='general'){
-    const feat=getUserFeatures();
-    const allowed=[...feat.input,...feat.view];
-    if(!allowed.includes(id))return;
-  }
-  // ツールページはマネジャー以上
-  if(['export','store-routes','budget'].includes(id)&&r==='general')return;
+  if(!salesPageAllowed(id)){showAppError(new SafeAuth.AccessError('この画面の利用権限がありません。'));return;}
+  currentSalesPage=id;
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   const pg=document.getElementById('page-'+id);if(pg)pg.classList.add('active');
   document.getElementById('topbar-title').textContent=PT[id]||id;
@@ -922,10 +911,10 @@ function showPage(id){
   const vfw=document.getElementById('view-filter-wrap');
   const ifw=document.getElementById('input-filter-wrap');
   if(vfw&&ifw){
-    const INPUT_PAGES=['daily','monthly-report','cleaning'];
+    const INPUT_PAGES=['daily','monthly-report'];
     const VIEW_PAGES=['sales-list','daily-list','monthly-list'];
     if(id==='dashboard'){
-      vfw.style.display=(r==='admin')?'flex':'none';
+      vfw.style.display='flex';
       ifw.style.display='none';
     } else if(id==='sales-summary'){
       vfw.style.display='none';
@@ -941,20 +930,9 @@ function showPage(id){
   document.getElementById('sidebar-overlay')?.classList.remove('open');
   // ページに応じてフィルターを更新
   if(typeof updateFiltersForPage==='function')updateFiltersForPage(id);
-  if(id==='dashboard')renderDashboard();else if(id==='daily')initDailyForm();else if(id==='monthly-report')initMonthlyForm();else if(id==='sales-list')renderSalesList().catch(console.error);else if(id==='sales-summary')initSalesSummary();else if(id==='daily-list')renderDailyList();else if(id==='monthly-list')renderMonthlyList();else if(id==='export')initExportPage();else if(id==='cleaning')initCleaningPage();else if(id==='store-routes')initStoreRoutes();else if(id==='budget')initBudgets();else if(id==='admin-stores')renderStores();else if(id==='admin-users')renderUsers();else if(id==='admin-settings')renderSettings();
+  if(id==='dashboard')renderDashboard();else if(id==='daily')initDailyForm();else if(id==='monthly-report')initMonthlyForm();else if(id==='sales-list')renderSalesList().catch(showAppError);else if(id==='sales-summary')initSalesSummary();else if(id==='daily-list')renderDailyList();else if(id==='monthly-list')renderMonthlyList();else if(id==='export')initExportPage();else if(id==='cleaning')initCleaningPage();else if(id==='store-routes')initStoreRoutes();else if(id==='budget')initBudgets();else if(id==='admin-stores')renderStores();else if(id==='admin-users')renderUsers();else if(id==='admin-settings')renderSettings();
 }
-function visIds(){
-  const r=currentUser.role;
-  if(r==='admin'||r==='manager'){
-    if(activeStoreFilter==='all')return db.stores.map(s=>s.id);
-    return[activeStoreFilter];
-  }
-  // general: フィルターで選んだ店舗（登録店の中から）
-  if(activeStoreFilter&&activeStoreFilter!=='all')return[activeStoreFilter];
-  const ids=currentUser.store_ids||currentUser.storeIds||[];
-  if(ids.length>0)return ids;
-  return[currentUser.storeId].filter(Boolean);
-}
+function visIds(){const allowed=getStoresForPageFeature(currentSalesPage).view.map(s=>s.id);return activeStoreFilter==='all'?allowed:allowed.filter(id=>id===activeStoreFilter);}
 function fbStore(arr){const ids=visIds();return arr.filter(r=>ids.includes(r.storeId||r.store_id));}
 function dTotal(d){return(d.serviceRows||[]).reduce((a,r)=>a+(Number(r.amount)||0)+(Number(r.otherSales)||0)+(Number(r.goodsSales)||0),0);}
 function stTotal(d){return(d.stRows||[]).reduce((a,r)=>a+(Number(r.payExTax)||0),0);}
@@ -964,41 +942,13 @@ function dSalesByType(d){const m={};(d.serviceRows||[]).forEach(r=>{const t=r.ty
 
 // ===== DASHBOARD =====
 let dashScope='mine';
-function buildDashScopeButtons(){
-  const row=document.getElementById('dash-scope-row');
-  if(!row)return;
-  const r=currentUser.role;
-  const myDivs=currentUser.divisions&&currentUser.divisions.length?currentUser.divisions:[];
-  let buttons=[];
-  if(r==='general'){
-    buttons.push({key:'mine',label:'自店舗'});
-    if(myDivs.length===1)buttons.push({key:'div:'+myDivs[0],label:myDivs[0]});
-  } else if(r==='manager'){
-    buttons.push({key:'mine',label:'自店舗'});
-    (db.cats.division||[]).forEach(d=>buttons.push({key:'div:'+d,label:d}));
-    buttons.push({key:'all',label:'全体'});
-  } else if(r==='admin'){
-    buttons.push({key:'mine',label:'自店舗'});
-    (db.cats.division||[]).forEach(d=>buttons.push({key:'div:'+d,label:d}));
-    buttons.push({key:'all',label:'全体'});
-  }
-  if(buttons.length<=1){row.innerHTML='';row.style.display='none';return;}
-  row.style.display='flex';
-  row.innerHTML=buttons.map(b=>`<button id="dash-scope-${b.key.replace(':','-')}" class="btn btn-sm ${dashScope===b.key?'btn-primary':'btn-ghost'}" onclick="setDashScope('${b.key}')">${b.label}</button>`).join('');
-}
+function buildDashScopeButtons(){const row=document.getElementById('dash-scope-row');if(row){row.replaceChildren();row.style.display='none';}dashScope='mine';}
 function setDashScope(s){
   dashScope=s;
   buildDashScopeButtons();
   renderDashboard();
 }
-function dashVisIds(){
-  if(dashScope==='all'&&currentUser.role!=='general')return db.stores.map(s=>s.id);
-  if(dashScope&&dashScope.startsWith('div:')){
-    const divName=dashScope.slice(4);
-    return db.stores.filter(s=>s.division===divName).map(s=>s.id);
-  }
-  return visIds();
-}
+function dashVisIds(){return visIds();}
 function renderDashboard(){
   buildDashScopeButtons();
   const m=thisMonth(),_dids=dashVisIds(),dailies=db.daily.filter(d=>_dids.includes(d.storeId||d.store_id)&&(d.date||'').startsWith(m));
@@ -1008,26 +958,27 @@ function renderDashboard(){
   const mr=db.monthly.filter(d=>_dids.includes(d.storeId||d.store_id)).find(x=>x.month===m);
   const budget=budgetForMonth(m,_dids)||(mr?Number(mr.budget)||0:0),rate=budget>0?total/budget:0,up=cnt>0?Math.round(total/cnt):0;
   document.getElementById('kpi-sales').textContent=fy(total);document.getElementById('kpi-count').textContent=cnt+'件';document.getElementById('kpi-unit').textContent='客単価 '+fy(up);document.getElementById('kpi-daily').textContent=dailies.length+'件';document.getElementById('kpi-total').textContent=fy(cum);document.getElementById('kpi-rate').textContent=budget>0?'予算比 '+(rate*100).toFixed(1)+'%':'予算未設定';
-  const cats=db.cats.service||DEF_CATS;const col=Math.min(cats.length,4);const g=document.getElementById('dash-breakdown-grid');g.style.gridTemplateColumns=`repeat(${col},1fr)`;g.innerHTML=cats.map(c=>`<div class="summary-item"><div class="summary-key">${c}</div><div class="summary-val">${fy(byT[c]||0)}</div></div>`).join('');
+  const cats=db.cats.service||DEF_CATS;const col=Math.min(cats.length,4);const g=document.getElementById('dash-breakdown-grid');g.style.gridTemplateColumns=`repeat(${col},1fr)`;g.innerHTML=cats.map(c=>`<div class="summary-item"><div class="summary-key">${DomSafety.text(c)}</div><div class="summary-val">${DomSafety.text(fy(byT[c]||0))}</div></div>`).join('');
   const pct=budget>0?Math.min(rate*100,100):0;document.getElementById('dash-progress').style.width=pct+'%';document.getElementById('dash-rate-text').textContent=budget>0?pct.toFixed(1)+'%':'—';
   const months=[];for(let i=5;i>=0;i--){const d=new Date();d.setMonth(d.getMonth()-i);months.push(d.toISOString().slice(0,7));}
   const mT=months.map(mo=>fbStore(db.daily).filter(d=>(d.date||'').startsWith(mo)).reduce((a,d)=>a+dTotal(d),0));const mx=Math.max(...mT,1);
-  document.getElementById('chart-bars').innerHTML=months.map((mo,i)=>{const h=Math.round(mT[i]/mx*100),v=mT[i]>=10000?Math.round(mT[i]/10000)+'万':String(mT[i]);return`<div class="bar-wrap"><div class="bar-value">${v}</div><div class="bar" style="height:${h}px"></div><div class="bar-label">${mo.slice(5)}月</div></div>`;}).join('');
+  document.getElementById('chart-bars').innerHTML=months.map((mo,i)=>{const h=Math.round(mT[i]/mx*100),v=mT[i]>=10000?Math.round(mT[i]/10000)+'万':String(mT[i]);return`<div class="bar-wrap"><div class="bar-value">${DomSafety.text(v)}</div><div class="bar" style="height:${DomSafety.text(h)}px"></div><div class="bar-label">${DomSafety.text(mo.slice(5))}月</div></div>`;}).join('');
   const rec=[...fbStore(db.daily)].sort((a,b)=>b.date>a.date?1:-1).slice(0,5);const wi={'晴れ':'☀️','曇り':'☁️','雨':'🌧','雪':'❄️'};
-  document.getElementById('dash-recent-daily').innerHTML=rec.length===0?'<tr><td colspan="6" style="color:var(--text2);text-align:center;padding:20px;">日報がありません</td></tr>':rec.map(d=>`<tr><td>${d.date}</td><td class="td-sub">${gs(d.storeId).name}</td><td>${d.author||'—'}</td><td class="td-mono">${(d.serviceRows||[]).filter(r=>r.name).length}件</td><td class="td-mono">${fy(dTotal(d))}</td><td>${(wi[d.weather]||'')+' '+(d.weather||'')}</td></tr>`).join('');
+  document.getElementById('dash-recent-daily').innerHTML=rec.length===0?'<tr><td colspan="6" style="color:var(--text2);text-align:center;padding:20px;">日報がありません</td></tr>':rec.map(d=>`<tr><td>${DomSafety.text(d.date)}</td><td class="td-sub">${DomSafety.text(gs(d.storeId).name)}</td><td>${DomSafety.text(d.author||'—')}</td><td class="td-mono">${DomSafety.text((d.serviceRows||[]).filter(r=>r.name).length)}件</td><td class="td-mono">${DomSafety.text(fy(dTotal(d)))}</td><td>${DomSafety.text((wi[d.weather]||'')+' '+(d.weather||''))}</td></tr>`).join('');
   // 事業部集計セクション
   renderDashDivision(m);
 }
 
 // ===== DAILY FORM =====
 let rC=0,stC=0,pC=0;
-function sOpts(sel){return db.cats.service.map(c=>`<option value="${c}"${c===sel?' selected':''}>${c}</option>`).join('');}
-function storeRoutes(sid){const s=db.stores.find(x=>x.id===sid);if(s&&Array.isArray(s.routes)&&s.routes.length)return s.routes;return db.cats.route||DEF_ROUTES;}
-function rtOpts(sel){const list=storeRoutes(activeInputStore);return'<option value="">—</option>'+list.map(r=>`<option value="${r}"${r===sel?' selected':''}>${r}</option>`).join('');}
+function sOpts(sel){return db.cats.service.map(c=>`<option value="${DomSafety.text(c)}"${DomSafety.text(c===sel?' selected':'')}>${DomSafety.text(c)}</option>`).join('');}
+function storeRoutes(sid){if(!appAuth.canSales(sid,'routes',false))return db.cats.route||DEF_ROUTES;const s=db.stores.find(x=>x.id===sid);if(s&&Array.isArray(s.routes)&&s.routes.length)return s.routes;return db.cats.route||DEF_ROUTES;}
+function rtOpts(sel){const list=storeRoutes(activeInputStore);return'<option value="">—</option>'+list.map(r=>`<option value="${DomSafety.text(r)}"${DomSafety.text(r===sel?' selected':'')}>${DomSafety.text(r)}</option>`).join('');}
 
 function editDailyReport(id){
   const d=db.daily.find(r=>r.id===id);if(!d)return;
-  editingDailyId=id;
+  activeInputStore=d.store_id||d.storeId;
+  editingDailyId=id;editingDailyRevision=d.pray_revision;
   showPage('daily');
   setTimeout(()=>{
     document.getElementById('d-date').value=d.date||'';
@@ -1085,7 +1036,7 @@ async function loadScheduleForDate(){
 
   // 右上「入力:」で選択中の店舗を使う
   const storeId=inputStoreId();
-  if(!storeId){hideAll();return;}
+  if(!storeId || !appAuth.canSales(storeId,'schedule_lookup',false) || !appAuth.context().schedule.view_store_ids.includes(storeId)){hideAll();return;}
 
   // 並列で3つのデータを取得
   const month=date.slice(0,7);
@@ -1097,7 +1048,7 @@ async function loadScheduleForDate(){
   ]);
 
   // ── サービス実績（顧客名）──
-  pendingSchedules=(schedRes||[]);
+  pendingSchedules=(schedRes||[]).filter(row=>appAuth.canSchedule({storeId:row.store_id,deptId:row.schedule_dept_id},false));
   pendingSchedules=pendingSchedules.filter(s=>s.name&&!['休み','×','ＰＭ休み'].includes(s.name));
   pendingSchedules=pendingSchedules.filter(s=>!s.schedule_type||s.schedule_type==='service');
 
@@ -1112,7 +1063,7 @@ async function loadScheduleForDate(){
   const dl=document.getElementById('customer-names-list');
   if(dl){
     const names=[...new Set(pendingSchedules.map(s=>s.name).filter(Boolean))];
-    dl.innerHTML=names.map(n=>`<option value="${n.replace(/"/g,'&quot;')}">`).join('');
+    dl.innerHTML=names.map(n=>`<option value="${DomSafety.text(n)}">`).join('');
   }
 
   // ── ST（外注委託）──
@@ -1197,17 +1148,17 @@ function addServiceRowWithData(data){
   const tr=document.createElement('tr');
   const startVal=data.startTime||'';
   const endVal=data.endTime||'';
-  tr.innerHTML=`<td style="text-align:center;color:var(--text2);font-size:11px;">${rC}</td>
-    <td><input type="text" list="customer-names-list" value="${data.name||''}" placeholder="顧客名" oninput="updSales()"></td>
-    <td><input type="time" value="${startVal}"></td>
-    <td><input type="time" value="${endVal}"></td>
+  tr.innerHTML=`<td style="text-align:center;color:var(--text2);font-size:11px;">${DomSafety.text(rC)}</td>
+    <td><input type="text" list="customer-names-list" value="${DomSafety.text(data.name||'')}" placeholder="顧客名" oninput="updSales()"></td>
+    <td><input type="time" value="${DomSafety.text(startVal)}"></td>
+    <td><input type="time" value="${DomSafety.text(endVal)}"></td>
     <td><input type="number" min="0" step="0.5" style="width:40px;" oninput="updSales()"></td>
     <td><input type="number" min="0" style="width:32px;"></td>
     <td><input type="number" min="0" style="width:32px;"></td>
     <td><select oninput="updSales()">${sOpts(data.type||'')}</select></td>
     <td><input type="text" placeholder="内容" style="min-width:80px;"></td>
     <td><select><option>合</option><option>否</option></select></td>
-    <td><input type="number" min="0" value="${data.amount||''}" oninput="updSales()"></td>
+    <td><input type="number" min="0" value="${DomSafety.text(data.amount||'')}" oninput="updSales()"></td>
     <td><input type="number" min="0"></td>
     <td><input type="number" min="0"></td>
     <td><input type="number" min="0" placeholder="0" oninput="updSales()"></td>
@@ -1217,11 +1168,11 @@ function addServiceRowWithData(data){
   document.getElementById('service-tbody').appendChild(tr);
 }
 
-function addServiceRow(){rC++;const tr=document.createElement('tr');tr.innerHTML=`<td style="text-align:center;color:var(--text2);font-size:11px;">${rC}</td><td><input type="text" list="customer-names-list" placeholder="顧客名" oninput="updSales()"></td><td><input type="time"></td><td><input type="time"></td><td><input type="number" min="0" step="0.5" style="width:40px;" oninput="updSales()"></td><td><input type="number" min="0" style="width:32px;"></td><td><input type="number" min="0" style="width:32px;"></td><td><select oninput="updSales()">${sOpts()}</select></td><td><input type="text" placeholder="内容" style="min-width:80px;"></td><td><select><option>合</option><option>否</option></select></td><td><input type="number" min="0" oninput="updSales()"></td><td><input type="number" min="0"></td><td><input type="number" min="0"></td><td><input type="number" min="0" placeholder="0" oninput="updSales()"></td><td><input type="number" min="0" placeholder="0" oninput="updSales()"></td><td><select>${rtOpts()}</select></td><td><button class="del-btn" onclick="this.closest('tr').remove();reNumberRows();updSales()">✕</button></td>`;document.getElementById('service-tbody').appendChild(tr);}
-function addSTRow(){stC++;const tr=document.createElement('tr');tr.innerHTML=`<td style="text-align:center;color:var(--text2);font-size:11px;">${stC}</td><td><input type="text" placeholder="ST名・会社名"></td><td><input type="text" placeholder="作業内容"></td><td><input type="time"></td><td><input type="time"></td><td><input type="number" min="0" step="0.5" style="width:40px;"></td><td><input type="number" min="0" placeholder="0" oninput="updST()"></td><td><input type="number" min="0" placeholder="0" oninput="updST()"></td><td><input type="text" placeholder="備考"></td><td><button class="del-btn" onclick="this.closest('tr').remove();updST()">✕</button></td>`;document.getElementById('st-tbody').appendChild(tr);}
-function addSTRowWithData(d){stC++;const tr=document.createElement('tr');tr.innerHTML=`<td style="text-align:center;color:var(--text2);font-size:11px;">${stC}</td><td><input type="text" value="${d.name||''}" placeholder="ST名・会社名"></td><td><input type="text" value="${d.content||''}" placeholder="作業内容"></td><td><input type="time" value="${d.startTime||''}"></td><td><input type="time" value="${d.endTime||''}"></td><td><input type="number" min="0" step="0.5" style="width:40px;" value="${d.hours||''}"></td><td><input type="number" min="0" placeholder="0" value="${d.payExTax||''}" oninput="updST()"></td><td><input type="number" min="0" placeholder="0" value="${d.payInTax||''}" oninput="updST()"></td><td><input type="text" value="${d.note||''}" placeholder="備考"></td><td><button class="del-btn" onclick="this.closest('tr').remove();updST()">✕</button></td>`;document.getElementById('st-tbody').appendChild(tr);}
-function addPartRow(){pC++;const tr=document.createElement('tr');tr.innerHTML=`<td style="text-align:center;color:var(--text2);font-size:11px;">${pC}</td><td><input type="text" placeholder="氏名" oninput="updPart()"></td><td><input type="text" placeholder="顧客先（現場）"></td><td><input type="time"></td><td><input type="time"></td><td><input type="number" min="0" step="0.5" style="width:40px;"></td><td><input type="number" min="0" placeholder="0" oninput="updPart()"></td><td><input type="number" min="0" placeholder="0" oninput="updPart()"></td><td class="part-tot-cell" style="text-align:center;font-family:'DM Mono',monospace;">¥0</td><td><input type="text" placeholder="備考"></td><td><button class="del-btn" onclick="this.closest('tr').remove();updPart()">✕</button></td>`;document.getElementById('part-tbody').appendChild(tr);}
-function addPartRowWithData(d){pC++;const tr=document.createElement('tr');tr.innerHTML=`<td style="text-align:center;color:var(--text2);font-size:11px;">${pC}</td><td><input type="text" value="${d.name||''}" placeholder="氏名" oninput="updPart()"></td><td><input type="text" value="${d.place||''}" placeholder="顧客先（現場）"></td><td><input type="time" value="${d.startTime||''}"></td><td><input type="time" value="${d.endTime||''}"></td><td><input type="number" min="0" step="0.5" style="width:40px;" value="${d.hours||''}"></td><td><input type="number" min="0" placeholder="0" value="${d.daily||''}" oninput="updPart()"></td><td><input type="number" min="0" placeholder="0" value="${d.transport||''}" oninput="updPart()"></td><td class="part-tot-cell" style="text-align:center;font-family:'DM Mono',monospace;">¥0</td><td><input type="text" value="${d.note||''}" placeholder="備考"></td><td><button class="del-btn" onclick="this.closest('tr').remove();updPart()">✕</button></td>`;document.getElementById('part-tbody').appendChild(tr);}
+function addServiceRow(){rC++;const tr=document.createElement('tr');tr.innerHTML=`<td style="text-align:center;color:var(--text2);font-size:11px;">${DomSafety.text(rC)}</td><td><input type="text" list="customer-names-list" placeholder="顧客名" oninput="updSales()"></td><td><input type="time"></td><td><input type="time"></td><td><input type="number" min="0" step="0.5" style="width:40px;" oninput="updSales()"></td><td><input type="number" min="0" style="width:32px;"></td><td><input type="number" min="0" style="width:32px;"></td><td><select oninput="updSales()">${sOpts()}</select></td><td><input type="text" placeholder="内容" style="min-width:80px;"></td><td><select><option>合</option><option>否</option></select></td><td><input type="number" min="0" oninput="updSales()"></td><td><input type="number" min="0"></td><td><input type="number" min="0"></td><td><input type="number" min="0" placeholder="0" oninput="updSales()"></td><td><input type="number" min="0" placeholder="0" oninput="updSales()"></td><td><select>${rtOpts()}</select></td><td><button class="del-btn" onclick="this.closest('tr').remove();reNumberRows();updSales()">✕</button></td>`;document.getElementById('service-tbody').appendChild(tr);}
+function addSTRow(){stC++;const tr=document.createElement('tr');tr.innerHTML=`<td style="text-align:center;color:var(--text2);font-size:11px;">${DomSafety.text(stC)}</td><td><input type="text" placeholder="ST名・会社名"></td><td><input type="text" placeholder="作業内容"></td><td><input type="time"></td><td><input type="time"></td><td><input type="number" min="0" step="0.5" style="width:40px;"></td><td><input type="number" min="0" placeholder="0" oninput="updST()"></td><td><input type="number" min="0" placeholder="0" oninput="updST()"></td><td><input type="text" placeholder="備考"></td><td><button class="del-btn" onclick="this.closest('tr').remove();updST()">✕</button></td>`;document.getElementById('st-tbody').appendChild(tr);}
+function addSTRowWithData(d){stC++;const tr=document.createElement('tr');tr.innerHTML=`<td style="text-align:center;color:var(--text2);font-size:11px;">${DomSafety.text(stC)}</td><td><input type="text" value="${DomSafety.text(d.name||'')}" placeholder="ST名・会社名"></td><td><input type="text" value="${DomSafety.text(d.content||'')}" placeholder="作業内容"></td><td><input type="time" value="${DomSafety.text(d.startTime||'')}"></td><td><input type="time" value="${DomSafety.text(d.endTime||'')}"></td><td><input type="number" min="0" step="0.5" style="width:40px;" value="${DomSafety.text(d.hours||'')}"></td><td><input type="number" min="0" placeholder="0" value="${DomSafety.text(d.payExTax||'')}" oninput="updST()"></td><td><input type="number" min="0" placeholder="0" value="${DomSafety.text(d.payInTax||'')}" oninput="updST()"></td><td><input type="text" value="${DomSafety.text(d.note||'')}" placeholder="備考"></td><td><button class="del-btn" onclick="this.closest('tr').remove();updST()">✕</button></td>`;document.getElementById('st-tbody').appendChild(tr);}
+function addPartRow(){pC++;const tr=document.createElement('tr');tr.innerHTML=`<td style="text-align:center;color:var(--text2);font-size:11px;">${DomSafety.text(pC)}</td><td><input type="text" placeholder="氏名" oninput="updPart()"></td><td><input type="text" placeholder="顧客先（現場）"></td><td><input type="time"></td><td><input type="time"></td><td><input type="number" min="0" step="0.5" style="width:40px;"></td><td><input type="number" min="0" placeholder="0" oninput="updPart()"></td><td><input type="number" min="0" placeholder="0" oninput="updPart()"></td><td class="part-tot-cell" style="text-align:center;font-family:'DM Mono',monospace;">¥0</td><td><input type="text" placeholder="備考"></td><td><button class="del-btn" onclick="this.closest('tr').remove();updPart()">✕</button></td>`;document.getElementById('part-tbody').appendChild(tr);}
+function addPartRowWithData(d){pC++;const tr=document.createElement('tr');tr.innerHTML=`<td style="text-align:center;color:var(--text2);font-size:11px;">${DomSafety.text(pC)}</td><td><input type="text" value="${DomSafety.text(d.name||'')}" placeholder="氏名" oninput="updPart()"></td><td><input type="text" value="${DomSafety.text(d.place||'')}" placeholder="顧客先（現場）"></td><td><input type="time" value="${DomSafety.text(d.startTime||'')}"></td><td><input type="time" value="${DomSafety.text(d.endTime||'')}"></td><td><input type="number" min="0" step="0.5" style="width:40px;" value="${DomSafety.text(d.hours||'')}"></td><td><input type="number" min="0" placeholder="0" value="${DomSafety.text(d.daily||'')}" oninput="updPart()"></td><td><input type="number" min="0" placeholder="0" value="${DomSafety.text(d.transport||'')}" oninput="updPart()"></td><td class="part-tot-cell" style="text-align:center;font-family:'DM Mono',monospace;">¥0</td><td><input type="text" value="${DomSafety.text(d.note||'')}" placeholder="備考"></td><td><button class="del-btn" onclick="this.closest('tr').remove();updPart()">✕</button></td>`;document.getElementById('part-tbody').appendChild(tr);}
 function reNumberRows(){
   document.getElementById('service-tbody').querySelectorAll('tr').forEach((tr,i)=>{
     const firstTd=tr.querySelector('td');if(firstTd)firstTd.textContent=i+1;
@@ -1238,10 +1189,10 @@ async function saveDaily(){
   const pR=[];document.getElementById('part-tbody').querySelectorAll('tr').forEach((tr,i)=>{const inp=tr.querySelectorAll('input');const name=inp[0]?inp[0].value.trim():'';if(!name)return;pR.push({no:i+1,name,place:inp[1]?inp[1].value:'',startTime:inp[2]?inp[2].value:'',endTime:inp[3]?inp[3].value:'',hours:inp[4]?inp[4].value:'',daily:Number(inp[5]?inp[5].value:0)||0,transport:Number(inp[6]?inp[6].value:0)||0,note:inp[7]?inp[7].value:''});});
   if(editingDailyId){
     const rec={date,store_id:inputStoreId(),author:currentUser.name,weather:document.getElementById('d-weather').value,service_rows:sR,st_rows:stR,part_rows:pR,visit:document.getElementById('d-visit').value,estimate:document.getElementById('d-estimate').value,contract:document.getElementById('d-contract').value,tel:document.getElementById('d-tel').value,posting:document.getElementById('d-posting').value,referral:document.getElementById('d-ref').value,notes:document.getElementById('d-notes').value};
-    const result=await sbUpdate('daily','id=eq.'+editingDailyId,rec);
+    const result=await sbUpdate('daily','id=eq.'+editingDailyId,rec,editingDailyRevision);
     if(result){
       const idx=db.daily.findIndex(d=>d.id===editingDailyId);
-      if(idx>=0)db.daily[idx]={...db.daily[idx],...rec,storeId:rec.store_id,serviceRows:sR,stRows:stR,partRows:pR};
+      if(idx>=0)db.daily[idx]={...db.daily[idx],...rec,pray_revision:result[0].pray_revision,storeId:rec.store_id,serviceRows:sR,stRows:stR,partRows:pR};
       toast('デイリーレポートを更新しました');
       editingDailyId=null;
       const banner=document.getElementById('daily-edit-banner');if(banner)banner.style.display='none';
@@ -1251,30 +1202,35 @@ async function saveDaily(){
   }
   const rec={id:uid(),date,store_id:inputStoreId(),author:currentUser.name,weather:document.getElementById('d-weather').value,service_rows:sR,st_rows:stR,part_rows:pR,visit:document.getElementById('d-visit').value,estimate:document.getElementById('d-estimate').value,contract:document.getElementById('d-contract').value,tel:document.getElementById('d-tel').value,posting:document.getElementById('d-posting').value,referral:document.getElementById('d-ref').value,notes:document.getElementById('d-notes').value,created_at:today()};
   const result=await sbInsert('daily',rec);
-  if(result){db.daily.unshift({...rec,storeId:rec.store_id,serviceRows:sR,stRows:stR,partRows:pR,createdAt:rec.created_at});toast('デイリーレポートを保存しました');}
+  if(result){db.daily.unshift({...rec,pray_revision:result[0].pray_revision,storeId:rec.store_id,serviceRows:sR,stRows:stR,partRows:pR,createdAt:rec.created_at});toast('デイリーレポートを保存しました');}
   else alert('保存に失敗しました。通信状態を確認してください。');
 }
 function clearDaily(){document.getElementById('service-tbody').innerHTML='';document.getElementById('st-tbody').innerHTML='';document.getElementById('part-tbody').innerHTML='';rC=0;stC=0;pC=0;['d-visit','d-estimate','d-contract','d-tel','d-posting','d-ref'].forEach(id=>document.getElementById(id).value='0');document.getElementById('d-notes').value='';document.getElementById('sched-import-bar').style.display='none';document.getElementById('st-import-bar').style.display='none';document.getElementById('part-import-bar').style.display='none';pendingSchedules=[];pendingSTChiefs=[];pendingPartStaff=[];const dl=document.getElementById('customer-names-list');if(dl)dl.innerHTML='';document.getElementById('d-date').value='';initDailyForm();}
 
 // MONTHLY
-function initMonthlyForm(){if(!document.getElementById('mr-month').value)document.getElementById('mr-month').value=thisMonth();if(!document.getElementById('mr-report-date').value)document.getElementById('mr-report-date').value=today();document.getElementById('mr-manager').value=currentUser.name;document.getElementById('mr-store').value=inputStoreName();autoFillMonthly();}
+function captureMonthlyBase(){const month=document.getElementById('mr-month').value,storeId=inputStoreId();const rows=db.monthly.filter(r=>(r.store_id||r.storeId)===storeId&&r.month===month);if(rows.length>1)throw new SafeAuth.AccessError('月報が重複しています。管理者に確認してください。',409);monthlyEditBase={month,storeId,id:rows[0]?.id||null,revision:rows[0]?.pray_revision};}
+function initMonthlyForm(){if(!document.getElementById('mr-month').value)document.getElementById('mr-month').value=thisMonth();if(!document.getElementById('mr-report-date').value)document.getElementById('mr-report-date').value=today();document.getElementById('mr-manager').value=currentUser.name;document.getElementById('mr-store').value=inputStoreName();captureMonthlyBase();autoFillMonthly();}
 function autoFillMonthly(){const month=document.getElementById('mr-month').value;if(!month)return;const dailies=db.daily.filter(d=>d.storeId===inputStoreId()&&(d.date||'').startsWith(month));let tot=0,cnt=0,pc=0,stPay=0,vis=0,est=0,con=0,tel=0,pos=0,ref=0;const byT={};dailies.forEach(d=>{(d.serviceRows||[]).forEach(r=>{if(!r.name)return;cnt++;const a=(Number(r.amount)||0)+(Number(r.otherSales)||0)+(Number(r.goodsSales)||0);tot+=a;const t=r.type||'その他';byT[t]=(byT[t]||0)+(Number(r.amount)||0);if(Number(r.otherSales)>0)byT['その他売上']=(byT['その他売上']||0)+(Number(r.otherSales)||0);if(Number(r.goodsSales)>0)byT['商品売上']=(byT['商品売上']||0)+(Number(r.goodsSales)||0);});stPay+=stTotal(d);pc+=partCnt(d);vis+=Number(d.visit)||0;est+=Number(d.estimate)||0;con+=Number(d.contract)||0;tel+=Number(d.tel)||0;pos+=Number(d.posting)||0;ref+=Number(d.referral)||0;});
   document.getElementById('mr-actual').value=tot||'';
   // 売上報告の合計があれば上乗せ
   const _clt=getCleaningTotal(inputStoreId(),month);
   if(_clt>0){const _cur=Number(document.getElementById('mr-actual').value)||0;document.getElementById('mr-actual').value=_cur+_clt||'';}document.getElementById('mr-count').value=cnt||'';document.getElementById('mr-part').value=pc||'';document.getElementById('mr-est').value=est||'';document.getElementById('mr-visit').value=vis||'';document.getElementById('mr-tel').value=tel||'';document.getElementById('mr-post').value=pos||'';document.getElementById('mr-new').value=con||'';document.getElementById('mr-ref').value=ref||'';document.getElementById('mr-st-total').textContent=fy(stPay);
-  const cats=db.cats.service||DEF_CATS;const col=Math.min(cats.length,4);const bg=document.getElementById('mr-breakdown-grid');bg.style.gridTemplateColumns=`repeat(${col},1fr)`;bg.innerHTML=cats.map(c=>`<div class="summary-item"><div class="summary-key">${c}</div><div class="summary-val" style="font-size:14px;">${fy(byT[c]||0)}</div></div>`).join('');calcMonthly();
-  const saved=db.monthly.find(x=>x.month===month&&x.storeId===currentUser.storeId);
+  const cats=db.cats.service||DEF_CATS;const col=Math.min(cats.length,4);const bg=document.getElementById('mr-breakdown-grid');bg.style.gridTemplateColumns=`repeat(${col},1fr)`;bg.innerHTML=cats.map(c=>`<div class="summary-item"><div class="summary-key">${DomSafety.text(c)}</div><div class="summary-val" style="font-size:14px;">${DomSafety.text(fy(byT[c]||0))}</div></div>`).join('');calcMonthly();
+  const saved=db.monthly.find(x=>x.month===month&&x.storeId===inputStoreId());
   if(saved){if(saved.budget)document.getElementById('mr-budget').value=saved.budget;if(saved.lastyear)document.getElementById('mr-lastyear').value=saved.lastyear;if(saved.zatsuRate||saved.zatsu_rate)document.getElementById('mr-zatsu-rate').value=saved.zatsuRate||saved.zatsu_rate;if(saved.newContractAmt||saved.new_contract_amt)document.getElementById('mr-new-amt').value=saved.newContractAmt||saved.new_contract_amt;if(saved.referralRcv||saved.referral_rcv)document.getElementById('mr-ref-rcv').value=saved.referralRcv||saved.referral_rcv;['done','issue','next'].forEach(k=>{if(saved[k])document.getElementById('mr-'+k).value=saved[k];});}
   const _mb=storeBudget(inputStoreId(),month);if(_mb>0)document.getElementById('mr-budget').value=_mb;calcMonthly();
 }
 function calcMonthly(){const a=Number(document.getElementById('mr-actual').value)||0,b=Number(document.getElementById('mr-budget').value)||0,l=Number(document.getElementById('mr-lastyear').value)||0,c=Number(document.getElementById('mr-count').value)||0;document.getElementById('mr-achievement').textContent=b>0?(a/b*100).toFixed(1)+'%':'—';document.getElementById('mr-vs-last').textContent=l>0?(a/l*100).toFixed(1)+'%':'—';document.getElementById('mr-unit-price').textContent=c>0?fy(Math.round(a/c)):'—';}
 async function saveMonthly(){
   const month=document.getElementById('mr-month').value;if(!month){alert('年月を入力してください');return;}
-  const rec={id:uid(),month,store_id:inputStoreId(),report_date:document.getElementById('mr-report-date').value,manager:currentUser.name,budget:document.getElementById('mr-budget').value,actual:document.getElementById('mr-actual').value,lastyear:document.getElementById('mr-lastyear').value,count:document.getElementById('mr-count').value,part:document.getElementById('mr-part').value,zatsu_rate:document.getElementById('mr-zatsu-rate').value,estimate:document.getElementById('mr-est').value,visit:document.getElementById('mr-visit').value,tel:document.getElementById('mr-tel').value,posting:document.getElementById('mr-post').value,new_contract:document.getElementById('mr-new').value,new_contract_amt:document.getElementById('mr-new-amt').value,referral:document.getElementById('mr-ref').value,referral_rcv:document.getElementById('mr-ref-rcv').value,done:document.getElementById('mr-done').value,issue:document.getElementById('mr-issue').value,next:document.getElementById('mr-next').value};
-  const result=await sbUpsert('monthly',rec);
-  if(result){const idx=db.monthly.findIndex(x=>x.month===month&&x.storeId===currentUser.storeId);const mapped={...rec,storeId:rec.store_id,reportDate:rec.report_date,zatsuRate:rec.zatsu_rate,newContract:rec.new_contract,newContractAmt:rec.new_contract_amt,referralRcv:rec.referral_rcv};if(idx>=0)db.monthly[idx]=mapped;else db.monthly.unshift(mapped);toast('月間報告を保存しました');}
-  else alert('保存に失敗しました。');
+  const storeId=inputStoreId();appAuth.assertSales(storeId,'monthly',true);
+  if(!monthlyEditBase||monthlyEditBase.storeId!==storeId||monthlyEditBase.month!==month)throw new SafeAuth.AccessError('年月・店舗を選び直して、月報を開き直してください。',409);
+  const existing=monthlyEditBase.id?[{id:monthlyEditBase.id}]:[];
+  const rec={id:existing[0]?.id||'monthly_'+encodeURIComponent(storeId)+'_'+month,month,store_id:storeId,report_date:document.getElementById('mr-report-date').value,manager:currentUser.name,budget:document.getElementById('mr-budget').value,actual:document.getElementById('mr-actual').value,lastyear:document.getElementById('mr-lastyear').value,count:document.getElementById('mr-count').value,part:document.getElementById('mr-part').value,zatsu_rate:document.getElementById('mr-zatsu-rate').value,estimate:document.getElementById('mr-est').value,visit:document.getElementById('mr-visit').value,tel:document.getElementById('mr-tel').value,posting:document.getElementById('mr-post').value,new_contract:document.getElementById('mr-new').value,new_contract_amt:document.getElementById('mr-new-amt').value,referral:document.getElementById('mr-ref').value,referral_rcv:document.getElementById('mr-ref-rcv').value,done:document.getElementById('mr-done').value,issue:document.getElementById('mr-issue').value,next:document.getElementById('mr-next').value};
+  const result=existing.length?await sbUpdate('monthly','id=eq.'+encodeURIComponent(rec.id),rec,monthlyEditBase.revision):await sbInsert('monthly',rec);
+  if(!Array.isArray(result)||result.length!==1||result[0].id!==rec.id||result[0].store_id!==storeId||result[0].month!==month)throw new SafeAuth.AccessError('月間報告の保存結果を確認できません。再読み込みしてください。');
+  const saved=result[0],mapped={...saved,storeId:saved.store_id,reportDate:saved.report_date,zatsuRate:saved.zatsu_rate,newContract:saved.new_contract,newContractAmt:saved.new_contract_amt,referralRcv:saved.referral_rcv};
+  db.monthly=db.monthly.filter(row=>row.id!==saved.id);db.monthly.unshift(mapped);monthlyEditBase={month,storeId,id:saved.id,revision:saved.pray_revision};toast('月間報告を保存しました');
 }
 
 // SALES LIST（schedulesテーブルからも取得）
@@ -1287,7 +1243,7 @@ async function loadScheduleSales(month, allStores=false){
     if(storeIds.length===1)query+=`&store_id=eq.${storeIds[0]}`;
   }
   const res=await sbGet('schedules',query);
-  const filtered=(res||[]).filter(s=>s.name&&!['休み','×','ＰＭ休み'].includes(s.name));
+  const filtered=(res||[]).filter(s=>appAuth.canSales(s.store_id,'schedule_lookup',false)&&appAuth.canSchedule({storeId:s.store_id,deptId:s.schedule_dept_id},false)&&(allStores||visIds().includes(s.store_id))&&s.name&&!['休み','×','ＰＭ休み'].includes(s.name));
   // 同じ日付・店舗・顧客名の重複エントリを除外（複数チーフが同じ顧客をチェックしたとき用）
   const seen=new Set();
   return filtered.filter(s=>{
@@ -1344,41 +1300,41 @@ async function renderSalesList(){
   all.forEach(r=>{if(COLS.includes(r.type)){catTot[r.type]+=r.amount;if(r.amount>0)catCnt[r.type]++;}otherTot+=r.other;goodsTot+=r.goods;});
   const grand3=COLS.reduce((a,c)=>a+catTot[c],0);
   const cnt3=COLS.reduce((a,c)=>a+catCnt[c],0);
-  let g=`<div style="overflow-x:auto"><table class="xls"><thead><tr><th rowspan="2" class="xh">日付</th><th colspan="2" class="xh" style="background:${colBg['定期']}">定期</th><th colspan="2" class="xh" style="background:${colBg['スポット']}">スポット</th><th colspan="2" class="xh" style="background:${colBg['新スポット']}">新スポット</th><th rowspan="2" class="xh">本日売上</th></tr><tr>${COLS.map(c=>`<th class="xh2" style="background:${colBg[c]}">顧客名</th><th class="xh2" style="background:${colBg[c]}">金額</th>`).join('')}</tr></thead><tbody>`;
+  let g=`<div style="overflow-x:auto"><table class="xls"><thead><tr><th rowspan="2" class="xh">日付</th><th colspan="2" class="xh" style="background:${DomSafety.text(colBg['定期'])}">定期</th><th colspan="2" class="xh" style="background:${DomSafety.text(colBg['スポット'])}">スポット</th><th colspan="2" class="xh" style="background:${DomSafety.text(colBg['新スポット'])}">新スポット</th><th rowspan="2" class="xh">本日売上</th></tr><tr>${COLS.map(c=>`<th class="xh2" style="background:${DomSafety.text(colBg[c])}">顧客名</th><th class="xh2" style="background:${DomSafety.text(colBg[c])}">金額</th>`).join('')}</tr></thead><tbody>`;
   dates.forEach(dk=>{
     const dayItems=all.filter(r=>r.date===dk);
     const dayTot=dayItems.reduce((a,r)=>a+r.amount+r.other+r.goods,0);
     const md=dk.split('-');const label=`${Number(md[1])}/${Number(md[2])}`;
-    const cell=cat=>{const items=dayItems.filter(r=>r.type===cat);const bg=colBg[cat]+'22';if(!items.length)return `<td style="background:${bg}"></td><td style="background:${bg}"></td>`;return `<td style="background:${bg}">${items.map(r=>`<div style="cursor:pointer;" onclick="openSalesEdit('${r.editId}','${r._kind}','${r._baseId||''}')">${r.name}${r.source==='schedule'?' <span class="xpre">予定</span>':''}</div>`).join('')}</td><td class="td-mono" style="background:${bg}">${items.map(r=>`<div style="cursor:pointer;" onclick="openSalesEdit('${r.editId}','${r._kind}','${r._baseId||''}')">${fmt(r.amount)}</div>`).join('')}</td>`;};
-    g+=`<tr><td class="xd">${label}</td>${COLS.map(cell).join('')}<td class="td-mono xtot">${fmt(dayTot)}</td></tr>`;
+    const cell=cat=>{const items=dayItems.filter(r=>r.type===cat);const bg=colBg[cat]+'22';if(!items.length)return `<td style="background:${DomSafety.text(bg)}"></td><td style="background:${DomSafety.text(bg)}"></td>`;return `<td style="background:${DomSafety.text(bg)}">${items.map(r=>`<div style="cursor:pointer;" onclick="openSalesEdit(${DomSafety.eventArg(r.editId)},${DomSafety.eventArg(r._kind)},${DomSafety.eventArg(r._baseId||'')})">${DomSafety.text(r.name)}${r.source==='schedule'?' <span class="xpre">予定</span>':''}</div>`).join('')}</td><td class="td-mono" style="background:${DomSafety.text(bg)}">${items.map(r=>`<div style="cursor:pointer;" onclick="openSalesEdit(${DomSafety.eventArg(r.editId)},${DomSafety.eventArg(r._kind)},${DomSafety.eventArg(r._baseId||'')})">${DomSafety.text(fmt(r.amount))}</div>`).join('')}</td>`;};
+    g+=`<tr><td class="xd">${DomSafety.text(label)}</td>${COLS.map(cell).join('')}<td class="td-mono xtot">${DomSafety.text(fmt(dayTot))}</td></tr>`;
   });
-  g+=`<tr class="xsum"><td>合計</td>${COLS.map(c=>`<td class="td-mono">${catCnt[c]}件</td><td class="td-mono">${fmt(catTot[c])}</td>`).join('')}<td class="td-mono">${fmt(grand3+otherTot+goodsTot)}</td></tr></tbody></table></div>`;
-  let sm=`<div class="xls-summary"><table class="xls"><thead><tr>${COLS.map(c=>`<th style="background:${colBg[c]}">${c}</th>`).join('')}<th style="background:var(--bg3)">総合計</th></tr></thead><tbody><tr>${COLS.map(c=>`<td class="td-mono">${fy(catTot[c])}</td>`).join('')}<td class="td-mono"><strong>${fy(grand3)}</strong></td></tr><tr>${COLS.map(c=>`<td class="td-mono td-sub">${catCnt[c]}件</td>`).join('')}<td class="td-mono td-sub">${cnt3}件</td></tr></tbody></table></div>`;
+  g+=`<tr class="xsum"><td>合計</td>${COLS.map(c=>`<td class="td-mono">${DomSafety.text(catCnt[c])}件</td><td class="td-mono">${DomSafety.text(fmt(catTot[c]))}</td>`).join('')}<td class="td-mono">${DomSafety.text(fmt(grand3+otherTot+goodsTot))}</td></tr></tbody></table></div>`;
+  let sm=`<div class="xls-summary"><table class="xls"><thead><tr>${COLS.map(c=>`<th style="background:${DomSafety.text(colBg[c])}">${DomSafety.text(c)}</th>`).join('')}<th style="background:var(--bg3)">総合計</th></tr></thead><tbody><tr>${COLS.map(c=>`<td class="td-mono">${DomSafety.text(fy(catTot[c]))}</td>`).join('')}<td class="td-mono"><strong>${DomSafety.text(fy(grand3))}</strong></td></tr><tr>${COLS.map(c=>`<td class="td-mono td-sub">${DomSafety.text(catCnt[c])}件</td>`).join('')}<td class="td-mono td-sub">${DomSafety.text(cnt3)}件</td></tr></tbody></table></div>`;
   let routes=[];visIds().forEach(id=>(storeRoutes(id)||[]).forEach(rk=>{if(!routes.includes(rk))routes.push(rk);}));if(!routes.length)routes=(db.cats.route||DEF_ROUTES);
   const rstat={};routes.forEach(rk=>rstat[rk]={sC:0,sA:0,nC:0,nA:0});
   all.forEach(r=>{const rk=r.route||'その他';if(!rstat[rk])rstat[rk]={sC:0,sA:0,nC:0,nA:0};if(r.type==='スポット'){rstat[rk].sC++;rstat[rk].sA+=r.amount;}else if(r.type==='新スポット'){rstat[rk].nC++;rstat[rk].nA+=r.amount;}});
   const rkeys=Object.keys(rstat).filter(rk=>rstat[rk].sC||rstat[rk].nC);
   let rtbl='';
   if(rkeys.length){let tsC=0,tsA=0,tnC=0,tnA=0;
-    rtbl=`<div class="xls-route"><div class="xls-cap">獲得経路別（スポット・新スポット）</div><div style="overflow-x:auto"><table class="xls"><thead><tr><th rowspan="2">経路</th><th colspan="2" style="background:${colBg['スポット']}">スポット</th><th colspan="2" style="background:${colBg['新スポット']}">新スポット</th><th colspan="2" style="background:var(--bg3)">合計</th></tr><tr><th class="xh2">件</th><th class="xh2">金額</th><th class="xh2">件</th><th class="xh2">金額</th><th class="xh2">件</th><th class="xh2">金額</th></tr></thead><tbody>`;
-    rkeys.forEach(k=>{const s=rstat[k];tsC+=s.sC;tsA+=s.sA;tnC+=s.nC;tnA+=s.nA;rtbl+=`<tr><td>${k}</td><td class="td-mono">${s.sC||''}</td><td class="td-mono">${fmt(s.sA)}</td><td class="td-mono">${s.nC||''}</td><td class="td-mono">${fmt(s.nA)}</td><td class="td-mono">${(s.sC+s.nC)||''}</td><td class="td-mono">${fmt(s.sA+s.nA)}</td></tr>`;});
-    rtbl+=`<tr class="xsum"><td>合計</td><td class="td-mono">${tsC||''}</td><td class="td-mono">${fmt(tsA)}</td><td class="td-mono">${tnC||''}</td><td class="td-mono">${fmt(tnA)}</td><td class="td-mono">${(tsC+tnC)||''}</td><td class="td-mono">${fmt(tsA+tnA)}</td></tr></tbody></table></div></div>`;
+    rtbl=`<div class="xls-route"><div class="xls-cap">獲得経路別（スポット・新スポット）</div><div style="overflow-x:auto"><table class="xls"><thead><tr><th rowspan="2">経路</th><th colspan="2" style="background:${DomSafety.text(colBg['スポット'])}">スポット</th><th colspan="2" style="background:${DomSafety.text(colBg['新スポット'])}">新スポット</th><th colspan="2" style="background:var(--bg3)">合計</th></tr><tr><th class="xh2">件</th><th class="xh2">金額</th><th class="xh2">件</th><th class="xh2">金額</th><th class="xh2">件</th><th class="xh2">金額</th></tr></thead><tbody>`;
+    rkeys.forEach(k=>{const s=rstat[k];tsC+=s.sC;tsA+=s.sA;tnC+=s.nC;tnA+=s.nA;rtbl+=`<tr><td>${DomSafety.text(k)}</td><td class="td-mono">${DomSafety.text(s.sC||'')}</td><td class="td-mono">${DomSafety.text(fmt(s.sA))}</td><td class="td-mono">${DomSafety.text(s.nC||'')}</td><td class="td-mono">${DomSafety.text(fmt(s.nA))}</td><td class="td-mono">${DomSafety.text((s.sC+s.nC)||'')}</td><td class="td-mono">${DomSafety.text(fmt(s.sA+s.nA))}</td></tr>`;});
+    rtbl+=`<tr class="xsum"><td>合計</td><td class="td-mono">${DomSafety.text(tsC||'')}</td><td class="td-mono">${DomSafety.text(fmt(tsA))}</td><td class="td-mono">${DomSafety.text(tnC||'')}</td><td class="td-mono">${DomSafety.text(fmt(tnA))}</td><td class="td-mono">${DomSafety.text((tsC+tnC)||'')}</td><td class="td-mono">${DomSafety.text(fmt(tsA+tnA))}</td></tr></tbody></table></div></div>`;
   }
-  const og=`<div class="xls-og"><div class="xls-box"><div class="xls-cap">その他売上</div><div class="td-mono" style="font-size:18px;font-weight:700">${fy(otherTot)}</div></div><div class="xls-box"><div class="xls-cap">商品売上</div><div class="td-mono" style="font-size:18px;font-weight:700">${fy(goodsTot)}</div></div></div>`;
+  const og=`<div class="xls-og"><div class="xls-box"><div class="xls-cap">その他売上</div><div class="td-mono" style="font-size:18px;font-weight:700">${DomSafety.text(fy(otherTot))}</div></div><div class="xls-box"><div class="xls-cap">商品売上</div><div class="td-mono" style="font-size:18px;font-weight:700">${DomSafety.text(fy(goodsTot))}</div></div></div>`;
   const _bud=budgetForMonth(month,visIds());
   const banner=month?budgetSummaryHTML(month,grand3+otherTot+goodsTot,_bud,'売上合計')+'<div style="height:14px"></div>':'';
-  const title=`<div style="font-size:15px;font-weight:700;margin-bottom:12px;">${month||'全期間'} 売上予定一覧</div>`;
+  const title=`<div style="font-size:15px;font-weight:700;margin-bottom:12px;">${DomSafety.text(month||'全期間')} 売上予定一覧</div>`;
   document.getElementById('sales-list-content').innerHTML=(all.length?banner+title+g+sm+rtbl+og:'<p style="color:var(--text2);padding:20px;">データがありません</p>');
 }
 
 // DAILY LIST
-function renderDailyList(){const month=document.getElementById('filter-daily-month').value;let data=fbStore(db.daily);if(month)data=data.filter(d=>(d.date||'').startsWith(month));data=[...data].sort((a,b)=>b.date>a.date?1:-1);document.getElementById('daily-count-badge').textContent=data.length+'件';const wi={'晴れ':'☀️','曇り':'☁️','雨':'🌧','雪':'❄️'};document.getElementById('daily-list-tbody').innerHTML=data.length===0?'<tr><td colspan="11" style="color:var(--text2);text-align:center;padding:20px;">日報がありません</td></tr>':data.map(d=>`<tr><td>${d.date}</td><td class="td-sub">${gs(d.storeId).name}</td><td>${d.author||'—'}</td><td>${(wi[d.weather]||'')+' '+(d.weather||'')}</td><td class="td-mono">${(d.serviceRows||[]).filter(r=>r.name).length}件</td><td class="td-mono">${fy(dTotal(d))}</td><td class="td-mono td-sub">${fy(stTotal(d))}</td><td class="td-mono td-sub">${fy(partCost(d))}</td><td class="td-mono">${d.visit||0}</td><td class="td-mono">${d.estimate||0}</td><td class="td-actions"><button class="btn btn-ghost btn-sm" onclick="viewDaily('${d.id}')">詳細</button><button class="btn btn-ghost btn-sm" onclick="editDailyReport('${d.id}')">編集</button><button class="btn btn-danger btn-sm" onclick="delDaily('${d.id}')">削除</button></td></tr>`).join('');
+function renderDailyList(){const month=document.getElementById('filter-daily-month').value;let data=fbStore(db.daily);if(month)data=data.filter(d=>(d.date||'').startsWith(month));data=[...data].sort((a,b)=>b.date>a.date?1:-1);document.getElementById('daily-count-badge').textContent=data.length+'件';const wi={'晴れ':'☀️','曇り':'☁️','雨':'🌧','雪':'❄️'};document.getElementById('daily-list-tbody').innerHTML=data.length===0?'<tr><td colspan="11" style="color:var(--text2);text-align:center;padding:20px;">日報がありません</td></tr>':data.map(d=>`<tr><td>${DomSafety.text(d.date)}</td><td class="td-sub">${DomSafety.text(gs(d.storeId).name)}</td><td>${DomSafety.text(d.author||'—')}</td><td>${DomSafety.text((wi[d.weather]||'')+' '+(d.weather||''))}</td><td class="td-mono">${DomSafety.text((d.serviceRows||[]).filter(r=>r.name).length)}件</td><td class="td-mono">${DomSafety.text(fy(dTotal(d)))}</td><td class="td-mono td-sub">${DomSafety.text(fy(stTotal(d)))}</td><td class="td-mono td-sub">${DomSafety.text(fy(partCost(d)))}</td><td class="td-mono">${DomSafety.text(d.visit||0)}</td><td class="td-mono">${DomSafety.text(d.estimate||0)}</td><td class="td-actions"><button class="btn btn-ghost btn-sm" onclick="viewDaily(${DomSafety.eventArg(d.id)})">詳細</button><button class="btn btn-ghost btn-sm" onclick="editDailyReport(${DomSafety.eventArg(d.id)})">編集</button><button class="btn btn-danger btn-sm" disabled onclick="delDaily(${DomSafety.eventArg(d.id)})">削除停止中</button></td></tr>`).join('');
   {const bm=document.getElementById('filter-daily-month').value||thisMonth();const td=today();const tot=fbStore(db.daily).filter(d=>(d.date||'').startsWith(bm)&&(d.date||'')<=td).reduce((a,d)=>a+dTotal(d),0);const bud=budgetForMonth(bm,visIds());const el=document.getElementById('daily-budget-banner');if(el)el.innerHTML=budgetSummaryHTML(bm,tot,bud,'当日までの合計');}
 }
 async function delDaily(id){if(!confirm('削除しますか？'))return;await sbDelete('daily','id=eq.'+id);db.daily=db.daily.filter(d=>d.id!==id);renderDailyList();toast('削除しました');}
 
 // MONTHLY LIST
-function renderMonthlyList(){const data=[...fbStore(db.monthly)].sort((a,b)=>b.month>a.month?1:-1);document.getElementById('monthly-list-count').textContent=data.length;document.getElementById('monthly-list-tbody').innerHTML=data.length===0?'<tr><td colspan="8" style="color:var(--text2);text-align:center;padding:20px;">月間報告がありません</td></tr>':data.map(m=>{const a=Number(m.actual)||0,b=Number(m.budget)||0,rate=b>0?(a/b*100).toFixed(1)+'%':'—',rc=b>0&&a>=b?'var(--green)':'var(--yellow)';return`<tr><td><strong>${m.month}</strong></td><td class="td-sub">${gs(m.storeId).name}</td><td>${m.manager||'—'}</td><td class="td-mono">${fy(b)}</td><td class="td-mono">${fy(a)}</td><td class="td-mono" style="color:${rc}">${rate}</td><td class="td-mono">${m.count||0}件</td><td class="td-actions"><button class="btn btn-ghost btn-sm" onclick="viewMonthly('${m.id}')">詳細</button><button class="btn btn-success btn-sm" onclick="viewMonthly('${m.id}')">🖨️</button><button class="btn btn-danger btn-sm" onclick="delMonthly('${m.id}')">削除</button></td></tr>`;}).join('');}
+function renderMonthlyList(){const data=[...fbStore(db.monthly)].sort((a,b)=>b.month>a.month?1:-1);document.getElementById('monthly-list-count').textContent=data.length;document.getElementById('monthly-list-tbody').innerHTML=data.length===0?'<tr><td colspan="8" style="color:var(--text2);text-align:center;padding:20px;">月間報告がありません</td></tr>':data.map(m=>{const a=Number(m.actual)||0,b=Number(m.budget)||0,rate=b>0?(a/b*100).toFixed(1)+'%':'—',rc=b>0&&a>=b?'var(--green)':'var(--yellow)';return`<tr><td><strong>${DomSafety.text(m.month)}</strong></td><td class="td-sub">${DomSafety.text(gs(m.storeId).name)}</td><td>${DomSafety.text(m.manager||'—')}</td><td class="td-mono">${DomSafety.text(fy(b))}</td><td class="td-mono">${DomSafety.text(fy(a))}</td><td class="td-mono" style="color:${DomSafety.text(rc)}">${DomSafety.text(rate)}</td><td class="td-mono">${DomSafety.text(m.count||0)}件</td><td class="td-actions"><button class="btn btn-ghost btn-sm" onclick="viewMonthly(${DomSafety.eventArg(m.id)})">詳細</button><button class="btn btn-success btn-sm" onclick="viewMonthly(${DomSafety.eventArg(m.id)})">🖨️</button><button class="btn btn-danger btn-sm" disabled onclick="delMonthly(${DomSafety.eventArg(m.id)})">削除停止中</button></td></tr>`;}).join('');}
 function viewDaily(id){const d=db.daily.find(r=>r.id===id);if(!d)return;document.getElementById('print-content').innerHTML=buildDailyDetail(d,gs(d.storeId).name);document.getElementById('print-modal').classList.add('open');}
 function buildDailyDetail(d,storeName){
   const wi={'晴れ':'☀️','曇り':'☁️','雨':'🌧','雪':'❄️'};
@@ -1388,15 +1344,15 @@ function buildDailyDetail(d,storeName){
   const svcRows=(d.serviceRows||[]).filter(r=>r.name);
   const stRows=(d.stRows||[]).filter(r=>r.name||r.payExTax);
   const partRows=(d.partRows||[]).filter(r=>r.name||r.daily);
-  const card=(label,val)=>`<div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:11px 13px;"><div style="font-size:11px;color:var(--text2);margin-bottom:3px;">${label}</div><div style="font-size:16px;font-weight:600;font-family:'DM Mono',monospace;">${val}</div></div>`;
-  const th=v=>`<th style="text-align:left;padding:6px 10px;border:1px solid var(--border);background:var(--bg3);font-size:11px;">${v}</th>`;
-  const td=v=>`<td style="padding:6px 10px;border:1px solid var(--border);font-size:13px;">${v}</td>`;
-  const tdr=v=>`<td style="padding:6px 10px;border:1px solid var(--border);font-size:13px;text-align:right;font-family:'DM Mono',monospace;">${v}</td>`;
+  const card=(label,val)=>`<div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:11px 13px;"><div style="font-size:11px;color:var(--text2);margin-bottom:3px;">${DomSafety.text(label)}</div><div style="font-size:16px;font-weight:600;font-family:'DM Mono',monospace;">${DomSafety.text(val)}</div></div>`;
+  const th=v=>`<th style="text-align:left;padding:6px 10px;border:1px solid var(--border);background:var(--bg3);font-size:11px;">${DomSafety.text(v)}</th>`;
+  const td=v=>`<td style="padding:6px 10px;border:1px solid var(--border);font-size:13px;">${DomSafety.text(v)}</td>`;
+  const tdr=v=>`<td style="padding:6px 10px;border:1px solid var(--border);font-size:13px;text-align:right;font-family:'DM Mono',monospace;">${DomSafety.text(v)}</td>`;
   let html=`<div style="padding:8px 0;">`;
   // ヘッダー
   html+=`<div style="border-bottom:2px solid var(--border);padding-bottom:12px;margin-bottom:16px;">
-    <div style="font-size:19px;font-weight:700;margin-bottom:3px;">${d.date} 日報</div>
-    <div style="font-size:12px;color:var(--text2);">${storeName}　天候: ${(wi[d.weather]||'')+' '+(d.weather||'—')}　担当: ${d.author||'—'}</div>
+    <div style="font-size:19px;font-weight:700;margin-bottom:3px;">${DomSafety.text(d.date)} 日報</div>
+    <div style="font-size:12px;color:var(--text2);">${DomSafety.text(storeName)}　天候: ${DomSafety.text((wi[d.weather]||'')+' '+(d.weather||'—'))}　担当: ${DomSafety.text(d.author||'—')}</div>
   </div>`;
   // サマリーカード
   html+=`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;">
@@ -1436,7 +1392,7 @@ function buildDailyDetail(d,storeName){
   // メモ・所見
   if(d.note||d.memo){
     html+=`<div style="margin-bottom:8px;font-size:12px;font-weight:600;color:var(--text2);">メモ・所見</div>`;
-    html+=`<div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:11px 13px;font-size:13px;line-height:1.7;white-space:pre-wrap;">${d.note||d.memo}</div>`;
+    html+=`<div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:11px 13px;font-size:13px;line-height:1.7;white-space:pre-wrap;">${DomSafety.text(d.note||d.memo)}</div>`;
   }
   html+=`</div>`;
   return html;
@@ -1449,18 +1405,18 @@ function renderStores(){
   const tbody=document.getElementById('stores-tbody');
   if(!db.stores.length){tbody.innerHTML='<tr><td colspan="5" style="color:var(--text2);text-align:center;padding:20px;">部署がありません</td></tr>';return;}
   tbody.innerHTML=db.stores.map((s,i)=>`
-    <tr draggable="true" data-id="${s.id}" data-idx="${i}" style="cursor:grab;"
-      ondragstart="storeDragStart(event,${i})"
+    <tr draggable="true" data-id="${DomSafety.text(s.id)}" data-idx="${DomSafety.text(i)}" style="cursor:grab;"
+      ondragstart="storeDragStart(event,${DomSafety.eventArg(i)})"
       ondragover="storeDragOver(event)"
-      ondrop="storeDrop(event,${i})"
+      ondrop="storeDrop(event,${DomSafety.eventArg(i)})"
       ondragend="storeDragEnd(event)">
       <td style="color:var(--text2);font-size:16px;width:24px;text-align:center;">⠿</td>
-      <td><strong>${s.name}${s.dept?' '+s.dept:''}</strong></td>
-      <td class="td-sub"><span style="font-size:11px;padding:2px 7px;border-radius:4px;background:var(--bg3);color:var(--text2)">${s.division||'未設定'}</span></td>
-      <td class="td-sub">${s.created_at||s.createdAt||'—'}</td>
+      <td><strong>${DomSafety.text(s.name)}${DomSafety.text(s.dept?' '+s.dept:'')}</strong></td>
+      <td class="td-sub"><span style="font-size:11px;padding:2px 7px;border-radius:4px;background:var(--bg3);color:var(--text2)">${DomSafety.text(s.division||'未設定')}</span></td>
+      <td class="td-sub">${DomSafety.text(s.created_at||s.createdAt||'—')}</td>
       <td class="td-actions">
-        <button class="btn btn-ghost btn-sm" onclick="openStoreModal('${s.id}')">編集</button>
-        <button class="btn btn-danger btn-sm" onclick="delStore('${s.id}')">削除</button>
+        <button class="btn btn-ghost btn-sm" onclick="openStoreModal(${DomSafety.eventArg(s.id)})">編集</button>
+        <button class="btn btn-danger btn-sm" onclick="delStore(${DomSafety.eventArg(s.id)})">削除</button>
       </td>
     </tr>`).join('');
 }
@@ -1468,92 +1424,56 @@ let _dragIdx=null;
 function storeDragStart(e,idx){_dragIdx=idx;e.currentTarget.style.opacity='0.4';}
 function storeDragEnd(e){e.currentTarget.style.opacity='1';document.querySelectorAll('#stores-tbody tr').forEach(r=>r.style.borderTop='');}
 function storeDragOver(e){e.preventDefault();e.currentTarget.style.borderTop='2px solid var(--primary)';}
-function storeDrop(e,toIdx){
-  e.preventDefault();
-  if(_dragIdx===null||_dragIdx===toIdx)return;
-  const moved=db.stores.splice(_dragIdx,1)[0];
-  db.stores.splice(toIdx,0,moved);
-  _dragIdx=null;
-  renderStores();
-  saveStoreOrder();
-}
-async function saveStoreOrder(){
-  for(let i=0;i<db.stores.length;i++){
-    await sbFetch(`stores?id=eq.${db.stores[i].id}`,'PATCH',{sort_order:i});
-  }
-  toast('並び順を保存しました');
-}
-function openStoreModal(id){const s=id?db.stores.find(x=>x.id===id):null;document.getElementById('store-modal-title').textContent=s?'部署編集':'部署追加';const fullName=s?(s.name+(s.dept?' '+s.dept:'')):'';document.getElementById('sm-deptname').value=fullName;document.getElementById('sm-division').innerHTML='<option value="">未設定</option>'+(db.cats.division||[]).map(d=>`<option value="${d}"${s&&s.division===d?' selected':''}>${d}</option>`).join('');document.getElementById('sm-edit-id').value=id||'';document.getElementById('store-modal').classList.add('open');}
+function storeDrop(e){e.preventDefault();alert('部署の並び替えは安全な管理機能の準備中です。変更していません。');}
+async function saveStoreOrder(){throw new SafeAuth.AccessError('部署の並び替えは安全な管理機能の準備中です。変更していません。');}
+function openStoreModal(id){const s=id?db.stores.find(x=>x.id===id):null;document.getElementById('store-modal-title').textContent=s?'部署編集':'部署追加';const fullName=s?(s.name+(s.dept?' '+s.dept:'')):'';document.getElementById('sm-deptname').value=fullName;document.getElementById('sm-division').innerHTML='<option value="">未設定</option>'+(db.cats.division||[]).map(d=>`<option value="${DomSafety.text(d)}"${DomSafety.text(s&&s.division===d?' selected':'')}>${DomSafety.text(d)}</option>`).join('');document.getElementById('sm-edit-id').value=id||'';document.getElementById('store-modal').classList.add('open');}
 async function saveStore(){const name=document.getElementById('sm-deptname').value.trim();if(!name){alert('部署名を入力してください');return;}const eid=document.getElementById('sm-edit-id').value;const division=document.getElementById('sm-division').value;if(eid){await sbUpdate('stores','id=eq.'+eid,{name,dept:'',division});const s=db.stores.find(x=>x.id===eid);if(s){s.name=name;s.dept='';s.division=division;}}else{const newStore={id:'s'+uid(),name,dept:'',division,created_at:today()};await sbInsert('stores',newStore);db.stores.push(newStore);}closeModal('store-modal');renderStores();buildStoreFilter();toast(eid?'部署を更新しました':'部署を追加しました');}
 async function delStore(id){if(db.users.filter(u=>(u.store_id||u.storeId)===id).length>0){alert('この店舗のユーザーが存在します');return;}if(!confirm('削除しますか？'))return;await sbDelete('stores','id=eq.'+id);db.stores=db.stores.filter(s=>s.id!==id);renderStores();buildStoreFilter();toast('削除しました');}
 
-// ADMIN USERS
-function renderUsers(){document.getElementById('users-tbody').innerHTML=db.users.length===0?'<tr><td colspan="7" style="color:var(--text2);text-align:center;padding:20px;">ユーザーがありません</td></tr>':db.users.map(u=>`<tr><td class="td-mono">${u.login_id||u.loginId}</td><td><strong>${u.name}</strong></td><td class="td-sub">${(u.store_ids&&u.store_ids.length>1)?u.store_ids.map(id=>gs(id).name).join('・'):gs(u.store_id||u.storeId).name}</td><td class="td-sub">${u.dept||'—'}</td><td class="td-sub">${u.position||'—'}</td><td><span class="pill ${RB[u.role]||'pill-gray'}">${RL[u.role]||u.role}</span></td><td class="td-actions"><button class="btn btn-ghost btn-sm" onclick="openUserModal('${u.id}')">編集</button><button class="btn btn-danger btn-sm" onclick="delUser('${u.id}')">削除</button></td></tr>`).join('');}
-function openUserModal(id){const u=id?db.users.find(x=>x.id===id):null;document.getElementById('user-modal-title').textContent=u?'ユーザー編集':'ユーザー追加';document.getElementById('um-name').value=u?u.name:'';document.getElementById('um-id').value=u?u.login_id||u.loginId:'';document.getElementById('um-pw').value='';document.getElementById('um-position').value=u?u.position||'':'';document.getElementById('um-role').value=u?u.role:'general';document.getElementById('um-edit-id').value=id||'';const storeIds=u?(u.store_ids||[u.store_id||u.storeId].filter(Boolean)):[];
-  document.getElementById('um-store').value=storeIds[0]||'';
-  document.getElementById('um-store-checks').innerHTML=db.stores.map(s=>`<label style="display:flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;white-space:nowrap;"><input type="checkbox" value="${s.id}" ${storeIds.includes(s.id)?'checked':''} onchange="updStoreHidden()"> ${s.name}${s.dept?' '+s.dept:''}</label>`).join('');
-  const userDivs=u?(u.divisions||[]):[];
-  document.getElementById('um-division-checks').innerHTML=(db.cats.division||[]).length===0?'<span style="color:var(--text2);font-size:12px;">マスタ設定で事業部を追加してください</span>':(db.cats.division||[]).map(d=>`<label style="display:flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;white-space:nowrap;"><input type="checkbox" name="um-div" value="${d}" ${userDivs.includes(d)?'checked':''}> ${d}</label>`).join('');
-  document.getElementById('user-modal').classList.add('open');}
-async function saveUser(){const name=document.getElementById('um-name').value.trim(),lid=document.getElementById('um-id').value.trim(),pw=document.getElementById('um-pw').value;if(!name||!lid){alert('氏名とIDは必須です');return;}const eid=document.getElementById('um-edit-id').value;if(db.users.find(u=>(u.login_id||u.loginId)===lid&&u.id!==eid)){alert('このIDはすでに使われています');return;}const storeId=document.getElementById('um-store').value;
-  const storeIds=[...document.querySelectorAll('#um-store-checks input:checked')].map(c=>c.value);
-  if(!storeIds.length){alert('店舗を1つ以上選択してください');return;}
-  if(eid){
-    const divisions=[...document.querySelectorAll('input[name="um-div"]:checked')].map(c=>c.value);
-    const upd={name,login_id:lid,store_id:storeId||storeIds[0],store_ids:storeIds,divisions,position:document.getElementById('um-position').value.trim(),role:document.getElementById('um-role').value};
-    if(pw)upd.pw=pw;
-    await sbUpdate('users','id=eq.'+eid,upd);
-    const u=db.users.find(x=>x.id===eid);if(u){Object.assign(u,upd,{loginId:lid,storeId:storeId||storeIds[0],storeIds});}
-  }else{
-    if(!pw||pw.length<4){alert('パスワードは4文字以上で入力してください');return;}
-    const divisions=[...document.querySelectorAll('input[name="um-div"]:checked')].map(c=>c.value);
-    const newUser={id:uid(),name,login_id:lid,pw,store_id:storeId||storeIds[0],store_ids:storeIds,divisions,position:document.getElementById('um-position').value.trim(),role:document.getElementById('um-role').value,created_at:today()};
-    await sbInsert('users',newUser);db.users.push({...newUser,loginId:lid,storeId:storeId||storeIds[0],storeIds});
-  }closeModal('user-modal');renderUsers();toast(eid?'ユーザーを更新しました':'ユーザーを追加しました');}
-async function delUser(id){if(id===currentUser.id){alert('自分自身は削除できません');return;}if(!confirm('削除しますか？'))return;await sbDelete('users','id=eq.'+id);db.users=db.users.filter(u=>u.id!==id);renderUsers();toast('削除しました');}
+// Accounts and privilege changes require a separate authenticated administrator service.
+function renderUsers(){document.getElementById('users-tbody').innerHTML='<tr><td colspan="7"><a href="./access-admin/index.html">個人別のスケジュール閲覧・編集範囲を管理する</a><p>アカウント招待・売上機能の権限設定は別途の承認済み管理手順で行います。</p></td></tr>';}
+function openUserModal(){alert('アカウント管理は安全な管理手順で行ってください。');}
+async function saveUser(){throw new SafeAuth.AccessError('この画面からアカウントや権限は変更できません。');}
+async function delUser(){throw new SafeAuth.AccessError('この画面からアカウントや権限は変更できません。');}
 
 // ADMIN ALL SALES
-function renderAdminSales(){const month=document.getElementById('admin-filter-month').value;const all=month?db.daily.filter(d=>(d.date||'').startsWith(month)):db.daily;const grand=all.reduce((a,d)=>a+dTotal(d),0);document.getElementById('admin-sales-total').textContent='合計: '+fy(grand);let html='';db.stores.forEach(store=>{const sd=all.filter(d=>(d.storeId||d.store_id)===store.id);const tot=sd.reduce((a,d)=>a+dTotal(d),0);html+=`<div style="margin-bottom:22px;"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;"><div style="font-size:13px;font-weight:600;">${store.name}</div><span class="badge">${fy(tot)}</span></div><table><thead><tr><th>日付</th><th>作成者</th><th>件数</th><th>売上計</th><th>ST支払</th><th>訪問</th></tr></thead><tbody>${sd.length===0?'<tr><td colspan="6" style="color:var(--text2);text-align:center;padding:14px;">データなし</td></tr>':sd.sort((a,b)=>b.date>a.date?1:-1).map(d=>`<tr><td>${d.date}</td><td>${d.author||'—'}</td><td>${(d.serviceRows||[]).filter(r=>r.name).length}件</td><td class="td-mono">${fy(dTotal(d))}</td><td class="td-mono td-sub">${fy(stTotal(d))}</td><td>${d.visit||0}</td></tr>`).join('')}</tbody></table></div>`;});document.getElementById('admin-sales-by-store').innerHTML=html;}
+function renderAdminSales(){const month=document.getElementById('admin-filter-month').value;const all=month?db.daily.filter(d=>(d.date||'').startsWith(month)):db.daily;const grand=all.reduce((a,d)=>a+dTotal(d),0);document.getElementById('admin-sales-total').textContent='合計: '+fy(grand);let html='';db.stores.forEach(store=>{const sd=all.filter(d=>(d.storeId||d.store_id)===store.id);const tot=sd.reduce((a,d)=>a+dTotal(d),0);html+=`<div style="margin-bottom:22px;"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;"><div style="font-size:13px;font-weight:600;">${DomSafety.text(store.name)}</div><span class="badge">${DomSafety.text(fy(tot))}</span></div><table><thead><tr><th>日付</th><th>作成者</th><th>件数</th><th>売上計</th><th>ST支払</th><th>訪問</th></tr></thead><tbody>${sd.length===0?'<tr><td colspan="6" style="color:var(--text2);text-align:center;padding:14px;">データなし</td></tr>':sd.sort((a,b)=>b.date>a.date?1:-1).map(d=>`<tr><td>${DomSafety.text(d.date)}</td><td>${DomSafety.text(d.author||'—')}</td><td>${DomSafety.text((d.serviceRows||[]).filter(r=>r.name).length)}件</td><td class="td-mono">${DomSafety.text(fy(dTotal(d)))}</td><td class="td-mono td-sub">${DomSafety.text(fy(stTotal(d)))}</td><td>${DomSafety.text(d.visit||0)}</td></tr>`).join('')}</tbody></table></div>`;});document.getElementById('admin-sales-by-store').innerHTML=html;}
 
 // SETTINGS
-function myRouteStores(){if(currentUser.role==='admin')return db.stores;const ids=currentUser.store_ids||currentUser.storeIds||[currentUser.storeId].filter(Boolean);return db.stores.filter(s=>ids.includes(s.id));}
-function initStoreRoutes(){const sel=document.getElementById('route-store-select');const list=myRouteStores();sel.innerHTML=list.map(s=>`<option value="${s.id}">${s.name}${s.dept?' '+s.dept:''}</option>`).join('');if(!list.length){document.getElementById('route-store-body').innerHTML='<p style="color:var(--text2);padding:10px 0;">設定できる店舗がありません</p>';return;}renderStoreRoutes();}
+function myRouteStores(feature='routes'){return db.stores.filter(s=>appAuth.canSales(s.id,feature,false));}
+function initStoreRoutes(){const sel=document.getElementById('route-store-select');const list=myRouteStores();sel.innerHTML=list.map(s=>`<option value="${DomSafety.text(s.id)}">${DomSafety.text(s.name)}${DomSafety.text(s.dept?' '+s.dept:'')}</option>`).join('');if(!list.length){document.getElementById('route-store-body').innerHTML='<p style="color:var(--text2);padding:10px 0;">設定できる店舗がありません</p>';return;}renderStoreRoutes();}
 function curRouteStore(){const sel=document.getElementById('route-store-select');return sel?db.stores.find(x=>x.id===sel.value):null;}
-function renderStoreRoutes(){const s=curRouteStore();const body=document.getElementById('route-store-body');if(!s){body.innerHTML='';return;}const custom=Array.isArray(s.routes)&&s.routes.length>0;const list=custom?s.routes:(db.cats.route||DEF_ROUTES);let h=`<div style="font-size:12px;color:var(--text2);margin-bottom:10px;">${custom?'✅ この店舗専用の経路を設定中':'まだ専用設定なし（下は共通マスタの経路。追加・削除するとこの店舗専用になります）'}</div>`;h+=`<div class="tag-list" id="route-tags">${list.map((r,i)=>`<span class="tag">${r}<button class="tag-del" onclick="removeStoreRoute(${i})">✕</button></span>`).join('')}</div>`;h+=`<div class="tag-add-row"><input type="text" class="form-input" id="route-add-input" placeholder="新しい経路名" style="max-width:200px;" onkeydown="if(event.key==='Enter')addStoreRoute()"><button class="btn btn-primary btn-sm" onclick="addStoreRoute()">追加</button></div>`;if(custom)h+=`<div style="margin-top:16px;"><button class="btn btn-ghost btn-sm" onclick="resetStoreRoutes()">↩ 共通マスタに戻す（専用設定を削除）</button></div>`;body.innerHTML=h;}
+function renderStoreRoutes(){const s=curRouteStore();const body=document.getElementById('route-store-body');if(!s){body.innerHTML='';return;}const custom=Array.isArray(s.routes)&&s.routes.length>0;const list=custom?s.routes:(db.cats.route||DEF_ROUTES);let h=`<div style="font-size:12px;color:var(--text2);margin-bottom:10px;">${DomSafety.text(custom?'✅ この店舗専用の経路を設定中':'まだ専用設定なし（下は共通マスタの経路。追加・削除するとこの店舗専用になります）')}</div>`;h+=`<div class="tag-list" id="route-tags">${list.map((r,i)=>`<span class="tag">${DomSafety.text(r)}<button class="tag-del" onclick="removeStoreRoute(${DomSafety.eventArg(i)})">✕</button></span>`).join('')}</div>`;h+=`<div class="tag-add-row"><input type="text" class="form-input" id="route-add-input" placeholder="新しい経路名" style="max-width:200px;" onkeydown="if(event.key==='Enter')addStoreRoute()"><button class="btn btn-primary btn-sm" onclick="addStoreRoute()">追加</button></div>`;if(custom)h+=`<div style="margin-top:16px;"><button class="btn btn-ghost btn-sm" onclick="resetStoreRoutes()">↩ 共通マスタに戻す（専用設定を削除）</button></div>`;body.innerHTML=h;}
 function routeBase(s){return(Array.isArray(s.routes)&&s.routes.length>0)?[...s.routes]:[...(db.cats.route||DEF_ROUTES)];}
-async function persistStoreRoutes(s){const r=await sbUpdate('stores','id=eq.'+s.id,{routes:s.routes});if(r===null){toast('保存に失敗しました。Supabaseのstoresテーブルにroutes列が必要です');return false;}return true;}
+async function persistStoreRoutes(s){try{const r=await sbUpdate('stores','id=eq.'+s.id,{routes:s.routes});if(r===null){showAppError('保存に失敗しました。Supabaseのstoresテーブルにroutes列が必要です');return false;}return true;}catch(e){showAppError(e);return false;}}
 async function addStoreRoute(){const s=curRouteStore();if(!s)return;const inp=document.getElementById('route-add-input');const v=inp.value.trim();if(!v)return;const base=routeBase(s);if(base.includes(v)){alert('すでに存在します');return;}const prev=s.routes;s.routes=[...base,v];if(await persistStoreRoutes(s)){inp.value='';renderStoreRoutes();toast('追加しました');}else{s.routes=prev;}}
 async function removeStoreRoute(i){const s=curRouteStore();if(!s)return;if(!confirm('削除しますか？'))return;const base=routeBase(s);const prev=s.routes;s.routes=base.filter((_,idx)=>idx!==i);if(await persistStoreRoutes(s)){renderStoreRoutes();toast('削除しました');}else{s.routes=prev;}}
 async function resetStoreRoutes(){const s=curRouteStore();if(!s)return;if(!confirm('この店舗の専用設定を削除して、共通マスタの経路に戻しますか？'))return;const prev=s.routes;s.routes=[];if(await persistStoreRoutes(s)){renderStoreRoutes();toast('共通マスタに戻しました');}else{s.routes=prev;}}
 // ===== 予算（予算マスタ: stores.budgets[月] = 金額）=====
-function storeBudget(sid,month){const s=db.stores.find(x=>x.id===sid);if(!s||!s.budgets)return 0;return Number(s.budgets[month])||0;}
+function storeBudget(sid,month){if(!appAuth.canSales(sid,'budgets',false))return 0;const s=db.stores.find(x=>x.id===sid);return Number(s?.budgets?.[month])||0;}
 function budgetForMonth(month,ids){if(!month)return 0;return(ids||[]).reduce((a,id)=>a+storeBudget(id,month),0);}
 function budgetSummaryHTML(month,total,budget,totalLabel){totalLabel=totalLabel||'合計';const rem=budget-total;const rate=budget>0?(total/budget*100):0;return`<div class="bsum-row">`+
-`<div class="bsum-card"><div class="bsum-k">${month} 予算</div><div class="bsum-v">${budget>0?fy(budget):'未設定'}</div></div>`+
-`<div class="bsum-card"><div class="bsum-k">${totalLabel}</div><div class="bsum-v">${fy(total)}</div></div>`+
-`<div class="bsum-card"><div class="bsum-k">予算まで残り</div><div class="bsum-v" style="color:${budget>0?(rem<=0?'var(--green)':'var(--text)'):'var(--text3)'}">${budget>0?(rem>0?fy(rem):'達成 +'+fy(-rem)):'—'}</div></div>`+
-`<div class="bsum-card"><div class="bsum-k">達成率</div><div class="bsum-v" style="color:${budget>0&&rate>=100?'var(--green)':'var(--accent)'}">${budget>0?rate.toFixed(1)+'%':'—'}</div></div>`+
+`<div class="bsum-card"><div class="bsum-k">${DomSafety.text(month)} 予算</div><div class="bsum-v">${DomSafety.text(budget>0?fy(budget):'未設定')}</div></div>`+
+`<div class="bsum-card"><div class="bsum-k">${DomSafety.text(totalLabel)}</div><div class="bsum-v">${DomSafety.text(fy(total))}</div></div>`+
+`<div class="bsum-card"><div class="bsum-k">予算まで残り</div><div class="bsum-v" style="color:${DomSafety.text(budget>0?(rem<=0?'var(--green)':'var(--text)'):'var(--text3)')}">${DomSafety.text(budget>0?(rem>0?fy(rem):'達成 +'+fy(-rem)):'—')}</div></div>`+
+`<div class="bsum-card"><div class="bsum-k">達成率</div><div class="bsum-v" style="color:${DomSafety.text(budget>0&&rate>=100?'var(--green)':'var(--accent)')}">${DomSafety.text(budget>0?rate.toFixed(1)+'%':'—')}</div></div>`+
 `</div>`;}
-function initBudgets(){const sel=document.getElementById('budget-store-select');const list=myRouteStores();sel.innerHTML=list.map(s=>`<option value="${s.id}">${s.name}${s.dept?' '+s.dept:''}</option>`).join('');if(!document.getElementById('budget-month').value)document.getElementById('budget-month').value=thisMonth();if(!list.length){document.getElementById('budget-list').innerHTML='<p style="color:var(--text2);padding:8px 0;">設定できる店舗がありません</p>';return;}renderBudgets();}
+function initBudgets(){const sel=document.getElementById('budget-store-select');const list=myRouteStores('budgets');sel.innerHTML=list.map(s=>`<option value="${DomSafety.text(s.id)}">${DomSafety.text(s.name)}${DomSafety.text(s.dept?' '+s.dept:'')}</option>`).join('');if(!document.getElementById('budget-month').value)document.getElementById('budget-month').value=thisMonth();if(!list.length){document.getElementById('budget-list').innerHTML='<p style="color:var(--text2);padding:8px 0;">設定できる店舗がありません</p>';return;}renderBudgets();}
 function curBudgetStore(){const sel=document.getElementById('budget-store-select');return sel?db.stores.find(x=>x.id===sel.value):null;}
-function renderBudgets(){const s=curBudgetStore();const body=document.getElementById('budget-list');if(!s){body.innerHTML='';return;}const bm=s.budgets||{};const months=Object.keys(bm).sort().reverse();body.innerHTML=months.length?`<table><thead><tr><th>対象月</th><th>予算額</th><th>操作</th></tr></thead><tbody>${months.map(m=>`<tr><td><strong>${m}</strong></td><td class="td-mono">${fy(Number(bm[m])||0)}</td><td class="td-actions"><button class="btn btn-ghost btn-sm" onclick="editBudget('${m}')">編集</button><button class="btn btn-danger btn-sm" onclick="delBudget('${m}')">削除</button></td></tr>`).join('')}</tbody></table>`:'<p style="color:var(--text2);padding:8px 0;">この店舗の予算はまだ設定されていません</p>';}
+function renderBudgets(){const s=curBudgetStore();const body=document.getElementById('budget-list');if(!s){body.innerHTML='';return;}const bm=s.budgets||{};const months=Object.keys(bm).sort().reverse();body.innerHTML=months.length?`<table><thead><tr><th>対象月</th><th>予算額</th><th>操作</th></tr></thead><tbody>${months.map(m=>`<tr><td><strong>${DomSafety.text(m)}</strong></td><td class="td-mono">${DomSafety.text(fy(Number(bm[m])||0))}</td><td class="td-actions"><button class="btn btn-ghost btn-sm" onclick="editBudget(${DomSafety.eventArg(m)})">編集</button><button class="btn btn-danger btn-sm" onclick="delBudget(${DomSafety.eventArg(m)})">削除</button></td></tr>`).join('')}</tbody></table>`:'<p style="color:var(--text2);padding:8px 0;">この店舗の予算はまだ設定されていません</p>';}
 function editBudget(m){const s=curBudgetStore();document.getElementById('budget-month').value=m;document.getElementById('budget-amount').value=(s&&s.budgets&&s.budgets[m])||'';}
-async function persistBudgets(s){const r=await sbUpdate('stores','id=eq.'+s.id,{budgets:s.budgets});if(r===null){toast('保存に失敗しました。storesテーブルにbudgets列が必要です');return false;}return true;}
+async function persistBudgets(s){try{const r=await sbUpdate('stores','id=eq.'+s.id,{budgets:s.budgets});if(r===null){showAppError('保存に失敗しました。storesテーブルにbudgets列が必要です');return false;}return true;}catch(e){showAppError(e);return false;}}
 async function saveBudget(){const s=curBudgetStore();if(!s)return;const m=document.getElementById('budget-month').value;const amt=Number(document.getElementById('budget-amount').value)||0;if(!m){alert('対象月を選んでください');return;}if(amt<=0){alert('予算額を入力してください');return;}const prev=s.budgets?{...s.budgets}:undefined;s.budgets={...(s.budgets||{}),[m]:amt};if(await persistBudgets(s)){document.getElementById('budget-amount').value='';renderBudgets();toast('予算を保存しました');}else{s.budgets=prev;}}
 async function delBudget(m){const s=curBudgetStore();if(!s||!s.budgets)return;if(!confirm(m+' の予算を削除しますか？'))return;const prev={...s.budgets};const nb={...s.budgets};delete nb[m];s.budgets=nb;if(await persistBudgets(s)){renderBudgets();toast('削除しました');}else{s.budgets=prev;}}
 // ===== 売上報告 =====
-function myCleaningStores(){if(currentUser.role==='admin')return db.stores;const ids=currentUser.store_ids||currentUser.storeIds||[currentUser.storeId].filter(Boolean);return db.stores.filter(s=>ids.includes(s.id));}
-function clVisIds(){
-  // FM売上報告は「入力:」フィルターの店舗を使う（「閲覧:」ではなく）
-  const inputSel=document.getElementById('input-store-filter');
-  const inputId=inputSel?inputSel.value:'';
-  if(inputId)return[inputId];
-  if(currentUser.role==='admin')return db.stores.map(s=>s.id);
-  return currentUser.store_ids||currentUser.storeIds||[currentUser.storeId].filter(Boolean);
-}
-function getCleaningTotal(storeId,month){if(!db.cleaning_masters||!db.cleaning_monthly)return 0;const masters=db.cleaning_masters.filter(m=>m.store_id===storeId&&m.active!==false);const recs={};db.cleaning_monthly.filter(r=>r.month===month&&r.store_id===storeId).forEach(r=>recs[r.master_id]=r);return masters.reduce((sum,m)=>{const r=recs[m.id];const t=m.contract_type||'定額';const count=r?Number(r.count)||0:(t==='定額'?1:0);return sum+(r&&r.amount_override!=null?Number(r.amount_override):Math.round(Number(m.unit_price||0)*count));},0);}
+function myCleaningStores(){return db.stores.filter(s=>appAuth.canSales(s.id,'cleaning',true));}
+function clVisIds(){return visIds().filter(id=>appAuth.canSales(id,'cleaning',false));}
+// Match the amount displayed by the FM monthly entry screen, including zero overrides.
+function cleaningRecordAmount(master,record){const type=master.contract_type||'定額';if(record&&record.amount_override!=null)return Number(record.amount_override)||0;if(['その他売上','商品売上'].includes(type))return 0;const unit=record&&record.unit_price_override!=null?Number(record.unit_price_override):Number(master.unit_price||0);const count=record?Number(record.count)||0:(type==='定額'?1:0);return Math.round(unit*count);}
+function cleaningMonthRecords(storeId,month){const records=new Map();for(const r of db.cleaning_monthly.filter(r=>r.month===month&&r.store_id===storeId)){if(records.has(r.master_id))throw new SafeAuth.AccessError('同じ顧客・月のFM記録が重複しています。集計せず管理者に確認してください。',409);records.set(r.master_id,r);}return records;}
+function getCleaningTotal(storeId,month){if(!db.cleaning_masters||!db.cleaning_monthly)return 0;const masters=db.cleaning_masters.filter(m=>m.store_id===storeId&&m.active!==false),records=cleaningMonthRecords(storeId,month);return masters.reduce((sum,m)=>sum+cleaningRecordAmount(m,records.get(m.id)),0);}
 async function initCleaningPage(){
-  try{const[ms,mo]=await Promise.all([sbGet('cleaning_masters','order=sort_order,id'),sbGet('cleaning_monthly','')]);db.cleaning_masters=ms||[];db.cleaning_monthly=mo||[];}catch(e){db.cleaning_masters=db.cleaning_masters||[];db.cleaning_monthly=db.cleaning_monthly||[];}
+  try{const[ms,mo]=await Promise.all([sbGet('cleaning_masters','order=sort_order,id'),sbGet('cleaning_monthly','')]);db.cleaning_masters=ms||[];db.cleaning_monthly=mo||[];}catch(e){db.cleaning_masters=[];db.cleaning_monthly=[];showAppError(e);throw e;}
   if(!document.getElementById('cl-month').value)document.getElementById('cl-month').value=thisMonth();
   showCleaningTab('monthly');
 }
@@ -1597,34 +1517,34 @@ function renderCleaningMonthly(){
     const defCount=(t==='定額')?1:0;
     const count=r?Number(r.count)||0:defCount;
     // 実績
-    const base=r&&r.amount_override!=null?Number(r.amount_override):(isManual?0:Math.round(unitPrice*count));
+    const base=cleaningRecordAmount(m,r);
     const tax=Math.floor(base*0.1);
     const style=CL_TYPE_STYLE[t]||'';
 
     // 回数入力（定額・スポット・回数制すべて手打ち可）
     const countCell=isManual
       ?'<span style="color:#ccc">—</span>'
-      :`<input type="number" class="cl-input" id="cln-${m.id}" value="${count}" min="0" oninput="calcClRowAuto('${m.id}',this.value,null)">`;
+      :`<input type="number" class="cl-input" id="cln-${DomSafety.text(m.id)}" value="${DomSafety.text(count)}" min="0" oninput="calcClRowAuto(${DomSafety.eventArg(m.id)},this.value,null)">`;
 
     // 単価入力（定額・スポット・回数制は上書き可）
     const unitCell=isManual
       ?'<span style="color:#ccc">—</span>'
-      :`<input type="number" class="cl-input" id="clu-${m.id}" value="${unitPrice||''}" min="0" placeholder="${m.unit_price||''}" oninput="calcClRowAuto('${m.id}',null,this.value)">`;
+      :`<input type="number" class="cl-input" id="clu-${DomSafety.text(m.id)}" value="${DomSafety.text(unitPrice||'')}" min="0" placeholder="${DomSafety.text(m.unit_price||'')}" oninput="calcClRowAuto(${DomSafety.eventArg(m.id)},null,this.value)">`;
 
     // 実績（自動計算の場合は表示のみ、手打ちの場合は入力可）
     const baseCell=isManual
-      ?`<input type="number" class="cl-amtinput" id="clb-${m.id}" value="${base||''}" min="0" oninput="calcClRowBase('${m.id}',this.value)">`
-      :`<span id="clb-${m.id}" class="cl-mono">${base?fy(base):''}</span>`;
+      ?`<input type="number" class="cl-amtinput" id="clb-${DomSafety.text(m.id)}" value="${DomSafety.text(base||'')}" min="0" oninput="calcClRowBase(${DomSafety.eventArg(m.id)},this.value)">`
+      :`<span id="clb-${DomSafety.text(m.id)}" class="cl-mono">${DomSafety.text(base?fy(base):'')}</span>`;
 
-    return`<tr class="${isChild?'cl-child':'cl-parent'}" data-mid="${m.id}">
-      <td>${isChild?'〃 ':''}${m.name}${m.contract_no?` <span style="font-size:10px;color:var(--text3)">${m.contract_no}</span>`:''}${m.note?`<div style="font-size:10px;color:var(--yellow);margin-top:1px;">${m.note}</div>`:''}</td>
-      <td><span class="cl-ttag" style="${style}">${t}</span></td>
+    return`<tr class="${DomSafety.text(isChild?'cl-child':'cl-parent')}" data-mid="${DomSafety.text(m.id)}">
+      <td>${DomSafety.text(isChild?'〃 ':'')}${DomSafety.text(m.name)}${m.contract_no?` <span style="font-size:10px;color:var(--text3)">${DomSafety.text(m.contract_no)}</span>`:''}${m.note?`<div style="font-size:10px;color:var(--yellow);margin-top:1px;">${DomSafety.text(m.note)}</div>`:''}</td>
+      <td><span class="cl-ttag" style="${DomSafety.text(style)}">${DomSafety.text(t)}</span></td>
       <td class="cl-mono">${unitCell}</td>
       <td style="text-align:right">${countCell}</td>
       <td>${baseCell}</td>
-      <td class="cl-mono" id="clt-${m.id}">${tax?fy(tax):''}</td>
-      <td class="cl-mono" id="clh-${m.id}">${(base+tax)?fy(base+tax):''}</td>
-      <td><input type="text" class="cl-noteinput" id="clnote-${m.id}" value="${(r&&r.note)||''}" placeholder="備考"></td>
+      <td class="cl-mono" id="clt-${DomSafety.text(m.id)}">${DomSafety.text(tax?fy(tax):'')}</td>
+      <td class="cl-mono" id="clh-${DomSafety.text(m.id)}">${DomSafety.text((base+tax)?fy(base+tax):'')}</td>
+      <td><input type="text" class="cl-noteinput" id="clnote-${DomSafety.text(m.id)}" value="${DomSafety.text((r&&r.note)||'')}" placeholder="備考"></td>
     </tr>`;
   };
 
@@ -1643,13 +1563,13 @@ function renderCleaningMonthly(){
     dateOrder.sort(sortClosingDate);
     let storeBase=0;
     html+=`<div style="margin-bottom:20px;">
-      <div style="background:var(--bg3);border-radius:8px 8px 0 0;padding:8px 14px;font-weight:700;font-size:14px;border-bottom:2px solid var(--primary);">🏪 ${storeName}</div>`;
+      <div style="background:var(--bg3);border-radius:8px 8px 0 0;padding:8px 14px;font-weight:700;font-size:14px;border-bottom:2px solid var(--primary);">🏪 ${DomSafety.text(storeName)}</div>`;
 
     dateOrder.forEach(dateKey=>{
       const dateParents=dateGroups[dateKey];
       let dateBase=0;
       html+=`<table class="cl-table"><thead><tr>
-        <th colspan="8" style="background:var(--bg2);text-align:left;padding:6px 12px;font-size:12px;color:var(--text2);">📅 ${dateKey}締め</th>
+        <th colspan="8" style="background:var(--bg2);text-align:left;padding:6px 12px;font-size:12px;color:var(--text2);">📅 ${DomSafety.text(dateKey)}締め</th>
       </tr><tr><th style="min-width:200px">顧客名</th><th>種別</th><th class="cl-mono">単価(税抜)</th><th class="cl-mono">回数</th><th class="cl-mono" style="min-width:110px">実績(税抜)</th><th class="cl-mono">消費税</th><th class="cl-mono">税込合計</th><th>備考</th></tr></thead><tbody>`;
 
       dateParents.forEach(p=>{
@@ -1662,7 +1582,7 @@ function renderCleaningMonthly(){
         const unitPrice=r&&r.unit_price_override!=null?Number(r.unit_price_override):Number(p.unit_price||0);
         const defCount=(t==='定額')?1:0;
         const count=r?Number(r.count)||0:defCount;
-        const base=r&&r.amount_override!=null?Number(r.amount_override):Math.round(unitPrice*count);
+        const base=cleaningRecordAmount(p,r);
 
         if(t==='定額'||t==='回数制'||t==='スポット'){grandSvc+=base;}
         else if(t==='その他売上'){grandOther+=base;}
@@ -1675,7 +1595,7 @@ function renderCleaningMonthly(){
           const cr=recs[c.id];
           const cu=cr&&cr.unit_price_override!=null?Number(cr.unit_price_override):Number(c.unit_price||0);
           const cc=cr?Number(cr.count)||0:(ct==='定額'?1:0);
-          const cb=cr&&cr.amount_override!=null?Number(cr.amount_override):Math.round(cu*cc);
+          const cb=cleaningRecordAmount(c,cr);
           if(ct==='定額'||ct==='回数制'||ct==='スポット'){grandSvc+=cb;}
           else if(ct==='その他売上'){grandOther+=cb;}
           else if(ct==='商品売上'){grandGoods+=cb;}
@@ -1689,12 +1609,12 @@ function renderCleaningMonthly(){
 
       const dateTax=Math.floor(dateBase*0.1);
       storeBase+=dateBase;
-      html+=`<tr class="cl-sum"><td colspan="4" style="text-align:left;">📅 ${dateKey}締め 小計</td><td class="cl-mono">${fy(dateBase)}</td><td class="cl-mono">${fy(dateTax)}</td><td class="cl-mono">${fy(dateBase+dateTax)}</td><td></td></tr>`;
+      html+=`<tr class="cl-sum"><td colspan="4" style="text-align:left;">📅 ${DomSafety.text(dateKey)}締め 小計</td><td class="cl-mono">${DomSafety.text(fy(dateBase))}</td><td class="cl-mono">${DomSafety.text(fy(dateTax))}</td><td class="cl-mono">${DomSafety.text(fy(dateBase+dateTax))}</td><td></td></tr>`;
       html+=`</tbody></table>`;
     });
 
     const storeTax=Math.floor(storeBase*0.1);
-    html+=`<div style="background:var(--bg2);padding:8px 14px;font-weight:700;font-size:13px;text-align:right;border-top:2px solid var(--border);">🏪 ${storeName} 合計：税抜 ${fy(storeBase)}　税 ${fy(storeTax)}　税込 ${fy(storeBase+storeTax)}</div>
+    html+=`<div style="background:var(--bg2);padding:8px 14px;font-weight:700;font-size:13px;text-align:right;border-top:2px solid var(--border);">🏪 ${DomSafety.text(storeName)} 合計：税抜 ${DomSafety.text(fy(storeBase))}　税 ${DomSafety.text(fy(storeTax))}　税込 ${DomSafety.text(fy(storeBase+storeTax))}</div>
     </div>`;
   });
 
@@ -1702,15 +1622,15 @@ function renderCleaningMonthly(){
   const grandTotal=grandSvc+grandOther+grandGoods;
   html+=`<div style="margin-top:12px;padding:14px 16px;background:rgba(29,110,90,.08);border:1px solid rgba(29,110,90,.2);border-radius:10px;">
     <div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:10px;font-size:13px;">
-      <div>🔧 <strong>サービス売上</strong>　税抜 <span style="font-family:'DM Mono',monospace;">${fy(grandSvc)}</span></div>
-      <div>📦 <strong>その他売上</strong>　税抜 <span style="font-family:'DM Mono',monospace;">${fy(grandOther)}</span></div>
-      <div>🛍️ <strong>商品売上</strong>　税抜 <span style="font-family:'DM Mono',monospace;">${fy(grandGoods)}</span></div>
+      <div>🔧 <strong>サービス売上</strong>　税抜 <span style="font-family:'DM Mono',monospace;">${DomSafety.text(fy(grandSvc))}</span></div>
+      <div>📦 <strong>その他売上</strong>　税抜 <span style="font-family:'DM Mono',monospace;">${DomSafety.text(fy(grandOther))}</span></div>
+      <div>🛍️ <strong>商品売上</strong>　税抜 <span style="font-family:'DM Mono',monospace;">${DomSafety.text(fy(grandGoods))}</span></div>
     </div>
     <div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:10px;font-size:13px;">
-      <div>📋 <strong>定期件数</strong>：${cntTeiki}件</div>
-      <div>✨ <strong>スポット件数</strong>：${cntSpot}件</div>
+      <div>📋 <strong>定期件数</strong>：${DomSafety.text(cntTeiki)}件</div>
+      <div>✨ <strong>スポット件数</strong>：${DomSafety.text(cntSpot)}件</div>
     </div>
-    <div style="font-size:14px;">📊 <strong>全合計</strong>　税抜 <strong style="font-family:'DM Mono',monospace;font-size:16px;">${fy(grandTotal)}</strong>　消費税 ${fy(gt)}　税込 ${fy(grandTotal+gt)}</div>
+    <div style="font-size:14px;">📊 <strong>全合計</strong>　税抜 <strong style="font-family:'DM Mono',monospace;font-size:16px;">${DomSafety.text(fy(grandTotal))}</strong>　消費税 ${DomSafety.text(fy(gt))}　税込 ${DomSafety.text(fy(grandTotal+gt))}</div>
     <div style="font-size:11px;color:var(--text2);margin-top:4px;">→ 月間運営報告の「売上実績」に「一括保存」後に自動上乗せされます</div>
   </div>`;
   html+='</div>';
@@ -1737,7 +1657,10 @@ async function saveAllCleaningMonthly(){
   const month=document.getElementById('cl-month').value;if(!month){alert('対象月を選んでください');return;}
   const sids=clVisIds();
   const masters=db.cleaning_masters.filter(m=>sids.includes(m.store_id)&&m.active!==false);
+  for(const sid of sids)cleaningMonthRecords(sid,month);
+  const rows=[];
   for(const m of masters){
+    appAuth.assertSales(m.store_id,'cleaning',true);
     const t=m.contract_type||'定額';
     const isManual=t==='その他売上'||t==='商品売上';
     // 回数
@@ -1752,9 +1675,12 @@ async function saveAllCleaningMonthly(){
     const note=document.getElementById('clnote-'+m.id)?.value||'';
     const rec={master_id:m.id,store_id:m.store_id,month,count,unit_price_override:unitOverride,amount_override:amountOverride,note};
     const existing=db.cleaning_monthly.find(r=>r.master_id===m.id&&r.month===month);
-    if(existing){await sbUpdate('cleaning_monthly','id=eq.'+existing.id,rec);Object.assign(existing,rec);}
-    else{const nr={...rec,id:uid()};const res=await sbInsert('cleaning_monthly',nr);if(res!==null)db.cleaning_monthly.push(nr);}
+    rows.push({...rec,id:existing?.id||uid()});
   }
+  if(!rows.length)throw new SafeAuth.AccessError('保存対象がありません。');
+  const result=await sbUpsert('cleaning_monthly',rows);
+  if(!Array.isArray(result)||result.length!==rows.length||rows.some(row=>!result.some(saved=>saved.id===row.id)))throw new SafeAuth.AccessError('一括保存の結果を確認できません。再読み込みしてください。');
+  const ids=new Set(rows.map(row=>row.id));db.cleaning_monthly=[...db.cleaning_monthly.filter(row=>!ids.has(row.id)),...result];
   toast(`${masters.length}件 保存しました`);renderCleaningMonthly();
 }
 function sortClosingDate(a,b){
@@ -1785,23 +1711,23 @@ function renderCleaningMasters(){
     });
     dateOrder.sort(sortClosingDate);
     html+=`<div style="margin-bottom:20px;">
-      <div style="background:var(--bg3);border-radius:8px 8px 0 0;padding:8px 14px;font-weight:700;font-size:14px;border-bottom:2px solid var(--primary);">🏪 ${storeName}</div>`;
+      <div style="background:var(--bg3);border-radius:8px 8px 0 0;padding:8px 14px;font-weight:700;font-size:14px;border-bottom:2px solid var(--primary);">🏪 ${DomSafety.text(storeName)}</div>`;
     dateOrder.forEach(dateKey=>{
       const groupParents=dateGroups[dateKey];
       html+=`<table class="cl-table"><thead><tr>
-        <th colspan="8" style="background:var(--bg2);text-align:left;padding:6px 12px;font-size:12px;color:var(--text2);">📅 ${dateKey}締め</th>
+        <th colspan="8" style="background:var(--bg2);text-align:left;padding:6px 12px;font-size:12px;color:var(--text2);">📅 ${DomSafety.text(dateKey)}締め</th>
       </tr><tr><th style="width:60px;text-align:center;">順番</th><th style="min-width:200px">顧客名</th><th>顧客コード</th><th>種別</th><th class="cl-mono">単価(税抜)</th><th>備考</th><th>操作</th></tr></thead><tbody>`;
       groupParents.forEach((p,pi)=>{
         const isFirst=pi===0;const isLast=pi===groupParents.length-1;
-        const upBtn=isFirst?`<button class="btn btn-sm" style="opacity:.3;cursor:default;" disabled>↑</button>`:`<button class="btn btn-sm" onclick="clMoveUp('${p.id}','${storeName}','${dateKey}')">↑</button>`;
-        const dnBtn=isLast?`<button class="btn btn-sm" style="opacity:.3;cursor:default;" disabled>↓</button>`:`<button class="btn btn-sm" onclick="clMoveDown('${p.id}','${storeName}','${dateKey}')">↓</button>`;
-        html+=`<tr data-id="${p.id}"><td style="text-align:center;">${upBtn}${dnBtn}</td><td>${p.name}</td><td style="font-size:12px;color:var(--text3)">${p.contract_no||''}</td><td><span class="cl-ttag" style="${CL_TYPE_STYLE[p.contract_type||'定額']||''}">${p.contract_type||'定額'}</span></td><td class="cl-mono">${p.unit_price?fy(Number(p.unit_price)):''}</td><td style="font-size:12px;color:var(--text2)">${p.note||''}</td><td class="td-actions"><button class="btn btn-ghost btn-sm" onclick="openCleaningMasterModal('${p.id}')">編集</button><button class="btn btn-danger btn-sm" onclick="deleteCleaningMaster('${p.id}')">削除</button></td></tr>`;
+        const upBtn=isFirst?`<button class="btn btn-sm" style="opacity:.3;cursor:default;" disabled>↑</button>`:`<button class="btn btn-sm" onclick="clMoveUp(${DomSafety.eventArg(p.id)},${DomSafety.eventArg(storeName)},${DomSafety.eventArg(dateKey)})">↑</button>`;
+        const dnBtn=isLast?`<button class="btn btn-sm" style="opacity:.3;cursor:default;" disabled>↓</button>`:`<button class="btn btn-sm" onclick="clMoveDown(${DomSafety.eventArg(p.id)},${DomSafety.eventArg(storeName)},${DomSafety.eventArg(dateKey)})">↓</button>`;
+        html+=`<tr data-id="${DomSafety.text(p.id)}"><td style="text-align:center;">${upBtn}${dnBtn}</td><td>${DomSafety.text(p.name)}</td><td style="font-size:12px;color:var(--text3)">${DomSafety.text(p.contract_no||'')}</td><td><span class="cl-ttag" style="${DomSafety.text(CL_TYPE_STYLE[p.contract_type||'定額']||'')}">${DomSafety.text(p.contract_type||'定額')}</span></td><td class="cl-mono">${DomSafety.text(p.unit_price?fy(Number(p.unit_price)):'')}</td><td style="font-size:12px;color:var(--text2)">${DomSafety.text(p.note||'')}</td><td class="td-actions"><button class="btn btn-ghost btn-sm" onclick="openCleaningMasterModal(${DomSafety.eventArg(p.id)})">編集</button><button class="btn btn-danger btn-sm" onclick="deleteCleaningMaster(${DomSafety.eventArg(p.id)})">削除</button></td></tr>`;
         (childMap[p.id]||[]).forEach((c,ci)=>{
           const children=childMap[p.id];
           const isFirst=ci===0;const isLast=ci===children.length-1;
-          const upBtn=isFirst?`<button class="btn btn-sm" style="opacity:.3;cursor:default;" disabled>↑</button>`:`<button class="btn btn-sm" onclick="clMoveChildUp('${c.id}','${p.id}')">↑</button>`;
-          const dnBtn=isLast?`<button class="btn btn-sm" style="opacity:.3;cursor:default;" disabled>↓</button>`:`<button class="btn btn-sm" onclick="clMoveChildDown('${c.id}','${p.id}')">↓</button>`;
-          html+=`<tr><td style="text-align:center;">${upBtn}${dnBtn}</td><td style="padding-left:28px;color:var(--text2)">${c.name}</td><td style="font-size:12px;color:var(--text3)">${c.contract_no||''}</td><td><span class="cl-ttag" style="${CL_TYPE_STYLE[c.contract_type||'定額']||''}">${c.contract_type||'定額'}</span></td><td class="cl-mono">${c.unit_price?fy(Number(c.unit_price)):''}</td><td style="font-size:12px;color:var(--text2)">${c.note||''}</td><td class="td-actions"><button class="btn btn-ghost btn-sm" onclick="openCleaningMasterModal('${c.id}')">編集</button><button class="btn btn-danger btn-sm" onclick="deleteCleaningMaster('${c.id}')">削除</button></td></tr>`;
+          const upBtn=isFirst?`<button class="btn btn-sm" style="opacity:.3;cursor:default;" disabled>↑</button>`:`<button class="btn btn-sm" onclick="clMoveChildUp(${DomSafety.eventArg(c.id)},${DomSafety.eventArg(p.id)})">↑</button>`;
+          const dnBtn=isLast?`<button class="btn btn-sm" style="opacity:.3;cursor:default;" disabled>↓</button>`:`<button class="btn btn-sm" onclick="clMoveChildDown(${DomSafety.eventArg(c.id)},${DomSafety.eventArg(p.id)})">↓</button>`;
+          html+=`<tr><td style="text-align:center;">${upBtn}${dnBtn}</td><td style="padding-left:28px;color:var(--text2)">${DomSafety.text(c.name)}</td><td style="font-size:12px;color:var(--text3)">${DomSafety.text(c.contract_no||'')}</td><td><span class="cl-ttag" style="${DomSafety.text(CL_TYPE_STYLE[c.contract_type||'定額']||'')}">${DomSafety.text(c.contract_type||'定額')}</span></td><td class="cl-mono">${DomSafety.text(c.unit_price?fy(Number(c.unit_price)):'')}</td><td style="font-size:12px;color:var(--text2)">${DomSafety.text(c.note||'')}</td><td class="td-actions"><button class="btn btn-ghost btn-sm" onclick="openCleaningMasterModal(${DomSafety.eventArg(c.id)})">編集</button><button class="btn btn-danger btn-sm" onclick="deleteCleaningMaster(${DomSafety.eventArg(c.id)})">削除</button></td></tr>`;
         });
       });
       html+=`</tbody></table>`;
@@ -1812,47 +1738,15 @@ function renderCleaningMasters(){
   body.innerHTML=html;
 }
 
-async function clMoveChildUp(id,parentId){
-  const children=db.cleaning_masters.filter(m=>m.parent_id===parentId).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
-  children.forEach((m,i)=>{m.sort_order=i*10;});
-  const idx=children.findIndex(m=>m.id===id);
-  if(idx<=0)return;
-  [children[idx-1].sort_order,children[idx].sort_order]=[children[idx].sort_order,children[idx-1].sort_order];
-  await Promise.all(children.map(m=>sbFetch('cleaning_masters?id=eq.'+m.id,'PATCH',{sort_order:m.sort_order})));
-  renderCleaningMasters();
-}
-async function clMoveChildDown(id,parentId){
-  const children=db.cleaning_masters.filter(m=>m.parent_id===parentId).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
-  children.forEach((m,i)=>{m.sort_order=i*10;});
-  const idx=children.findIndex(m=>m.id===id);
-  if(idx<0||idx>=children.length-1)return;
-  [children[idx].sort_order,children[idx+1].sort_order]=[children[idx+1].sort_order,children[idx].sort_order];
-  await Promise.all(children.map(m=>sbFetch('cleaning_masters?id=eq.'+m.id,'PATCH',{sort_order:m.sort_order})));
-  renderCleaningMasters();
-}
+async function clMoveChildUp(){throw new SafeAuth.AccessError('顧客の並び替えは一括処理を準備中です。変更していません。');}
+async function clMoveChildDown(){throw new SafeAuth.AccessError('顧客の並び替えは一括処理を準備中です。変更していません。');}
 function getGroupParents(storeName,dateKey){
   const sids=clVisIds();
   const masters=db.cleaning_masters.filter(m=>sids.includes(m.store_id)&&!m.parent_id).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
   return masters.filter(m=>(m.reg_store||'未設定')===storeName&&(m.closing_date||'未設定')===dateKey);
 }
-async function clMoveUp(id,storeName,dateKey){
-  const group=getGroupParents(storeName,dateKey);
-  group.forEach((m,i)=>{m.sort_order=i*10;});
-  const idx=group.findIndex(m=>m.id===id);
-  if(idx<=0)return;
-  [group[idx-1].sort_order,group[idx].sort_order]=[group[idx].sort_order,group[idx-1].sort_order];
-  await Promise.all(group.map(m=>sbFetch('cleaning_masters?id=eq.'+m.id,'PATCH',{sort_order:m.sort_order})));
-  renderCleaningMasters();
-}
-async function clMoveDown(id,storeName,dateKey){
-  const group=getGroupParents(storeName,dateKey);
-  group.forEach((m,i)=>{m.sort_order=i*10;});
-  const idx=group.findIndex(m=>m.id===id);
-  if(idx<0||idx>=group.length-1)return;
-  [group[idx].sort_order,group[idx+1].sort_order]=[group[idx+1].sort_order,group[idx].sort_order];
-  await Promise.all(group.map(m=>sbFetch('cleaning_masters?id=eq.'+m.id,'PATCH',{sort_order:m.sort_order})));
-  renderCleaningMasters();
-}
+async function clMoveUp(){throw new SafeAuth.AccessError('顧客の並び替えは一括処理を準備中です。変更していません。');}
+async function clMoveDown(){throw new SafeAuth.AccessError('顧客の並び替えは一括処理を準備中です。変更していません。');}
 
 function openCleaningMasterModal(id){
   const m=id?db.cleaning_masters.find(x=>x.id===id):null;
@@ -1861,71 +1755,67 @@ function openCleaningMasterModal(id){
   document.getElementById('cl-no').value=m?m.contract_no||'':'';
   document.getElementById('cl-billing-code').value=m?m.billing_code||'':'';
   document.getElementById('cl-closing-date').value=m?m.closing_date||'':'';
-  document.getElementById('cl-reg-store').innerHTML='<option value="">未選択</option>'+(db.cats.fm_stores||[]).map(s=>`<option value="${s}"${m&&m.reg_store===s?' selected':''}>${s}</option>`).join('');
+  document.getElementById('cl-reg-store').innerHTML='<option value="">未選択</option>'+(db.cats.fm_stores||[]).map(s=>`<option value="${DomSafety.text(s)}"${DomSafety.text(m&&m.reg_store===s?' selected':'')}>${DomSafety.text(s)}</option>`).join('');
   document.getElementById('cl-type').value=m?m.contract_type||'定額':'定額';
   document.getElementById('cl-price').value=m?m.unit_price||'':'';
   document.getElementById('cl-note').value=m?m.note||'':'';
   document.getElementById('cl-edit-id').value=id||'';
   const sids=clVisIds();
   const parents=db.cleaning_masters.filter(x=>sids.includes(x.store_id)&&!x.parent_id&&x.id!==id);
-  document.getElementById('cl-parent').innerHTML='<option value="">なし（親契約）</option>'+parents.map(p=>`<option value="${p.id}"${m&&m.parent_id===p.id?' selected':''}>${p.name}</option>`).join('');
-  document.getElementById('cl-store-sel').innerHTML=myCleaningStores().map(s=>`<option value="${s.id}"${m&&m.store_id===s.id?' selected':''}>${s.name}${s.dept?' '+s.dept:''}</option>`).join('');
+  document.getElementById('cl-parent').innerHTML='<option value="">なし（親契約）</option>'+parents.map(p=>`<option value="${DomSafety.text(p.id)}"${DomSafety.text(m&&m.parent_id===p.id?' selected':'')}>${DomSafety.text(p.name)}</option>`).join('');
+  document.getElementById('cl-store-sel').innerHTML=myCleaningStores().map(s=>`<option value="${DomSafety.text(s.id)}"${DomSafety.text(m&&m.store_id===s.id?' selected':'')}>${DomSafety.text(s.name)}${DomSafety.text(s.dept?' '+s.dept:'')}</option>`).join('');
   document.getElementById('cleaning-master-modal').classList.add('open');
 }
 async function saveCleaningMaster(){
   const name=document.getElementById('cl-name').value.trim();if(!name){alert('顧客名を入力してください');return;}
   const eid=document.getElementById('cl-edit-id').value;
   const rec={name,contract_no:document.getElementById('cl-no').value.trim(),billing_code:document.getElementById('cl-billing-code').value.trim(),closing_date:document.getElementById('cl-closing-date').value.trim(),reg_store:document.getElementById('cl-reg-store').value.trim(),contract_type:document.getElementById('cl-type').value,unit_price:Number(document.getElementById('cl-price').value)||0,parent_id:document.getElementById('cl-parent').value||null,note:document.getElementById('cl-note').value.trim(),store_id:document.getElementById('cl-store-sel').value,active:true};
+  const old=eid?db.cleaning_masters.find(m=>m.id===eid):null;
+  if(old&&(old.store_id!==rec.store_id||(old.parent_id||null)!==rec.parent_id))throw new SafeAuth.AccessError('既存顧客の店舗・親契約変更は安全な移行処理の準備中です。変更していません。');
+  if(rec.parent_id){const parent=db.cleaning_masters.find(m=>m.id===rec.parent_id);if(!parent||parent.store_id!==rec.store_id||parent.parent_id||parent.id===eid)throw new SafeAuth.AccessError('同じ店舗の親契約を選択してください。');}
   if(eid){await sbUpdate('cleaning_masters','id=eq.'+eid,rec);const m=db.cleaning_masters.find(x=>x.id===eid);if(m)Object.assign(m,rec);}
   else{const nr={...rec,id:uid()};const res=await sbInsert('cleaning_masters',nr);if(res!==null)db.cleaning_masters.push(nr);}
   closeModal('cleaning-master-modal');renderCleaningMasters();toast(eid?'更新しました':'追加しました');
 }
-async function deleteCleaningMaster(id){
-  if(!confirm('削除しますか？この顧客の月次データも全て削除されます。'))return;
-  await sbDelete('cleaning_masters','id=eq.'+id);
-  await sbDelete('cleaning_monthly','master_id=eq.'+id);
-  db.cleaning_masters=db.cleaning_masters.filter(m=>m.id!==id);
-  db.cleaning_monthly=db.cleaning_monthly.filter(r=>r.master_id!==id);
-  renderCleaningMasters();toast('削除しました');
-}
+async function deleteCleaningMaster(id){const master=db.cleaning_masters.find(m=>m.id===id);if(!master)throw new SafeAuth.AccessError('顧客が見つかりません。');appAuth.assertSales(master.store_id,'cleaning',true);if(db.cleaning_masters.some(m=>m.parent_id===id))throw new SafeAuth.AccessError('子契約があるため削除できません。');if(!confirm('この顧客と月次記録を削除しますか？'))return;await appAuth.deleteCleaningMaster(id);db.cleaning_masters=db.cleaning_masters.filter(m=>m.id!==id);db.cleaning_monthly=db.cleaning_monthly.filter(m=>m.master_id!==id);renderCleaningMasters();toast('顧客と月次記録を削除しました');}
 // ===== 売上報告ここまで =====
 function renderDashDivision(month){
   const el=document.getElementById('dash-division-section');if(!el)return;
-  const r=currentUser.role;
+  const r='admin';
   if(r==='general'){el.innerHTML='';return;}
   const divs=db.cats.division||[];if(!divs.length){el.innerHTML='';return;}
   const allDaily=db.daily.filter(d=>(d.date||'').startsWith(month));
   const storeTotal=sid=>allDaily.filter(d=>(d.storeId||d.store_id)===sid).reduce((a,d)=>a+dTotal(d),0);
-  const divTotal=div=>db.stores.filter(s=>s.division===div).reduce((a,s)=>a+storeTotal(s.id),0);
+  const divTotal=div=>getStoresForPageFeature('dashboard').view.filter(s=>s.division===div).reduce((a,s)=>a+storeTotal(s.id),0);
   let html='';
   if(r==='manager'){
     // 自分の所属事業部を表示
     const myDivs=currentUser.divisions&&currentUser.divisions.length?currentUser.divisions:[...new Set(db.stores.filter(s=>(currentUser.store_ids||[currentUser.storeId]).includes(s.id)&&s.division).map(s=>s.division))];
     if(!myDivs.length){el.innerHTML='';return;}
-    html=`<div class="card" style="margin-top:0;"><div class="card-header"><div class="card-title">事業部合計（${month}）</div></div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;">`;
+    html=`<div class="card" style="margin-top:0;"><div class="card-header"><div class="card-title">事業部合計（${DomSafety.text(month)}）</div></div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;">`;
     myDivs.forEach(div=>{
       const t=divTotal(div);
-      html+=`<div class="kpi-card"><div class="kpi-label">${div}</div><div class="kpi-value" style="font-size:18px;">${fy(t)}</div></div>`;
+      html+=`<div class="kpi-card"><div class="kpi-label">${DomSafety.text(div)}</div><div class="kpi-value" style="font-size:18px;">${DomSafety.text(fy(t))}</div></div>`;
     });
     html+=`</div></div>`;
   } else if(r==='admin'){
     // 全体合計＋事業部別＋各部署個別
-    const grandTotal=db.stores.reduce((a,s)=>a+storeTotal(s.id),0);
-    html=`<div class="card" style="margin-top:0;"><div class="card-header"><div class="card-title">事業部別集計（${month}）</div></div>`;
+    const grandTotal=getStoresForPageFeature('dashboard').view.reduce((a,s)=>a+storeTotal(s.id),0);
+    html=`<div class="card" style="margin-top:0;"><div class="card-header"><div class="card-title">事業部別集計（${DomSafety.text(month)}）</div></div>`;
     // 全体
-    html+=`<div style="margin-bottom:14px;padding:12px 16px;background:var(--bg3);border-radius:8px;display:flex;justify-content:space-between;align-items:center;"><span style="font-weight:700;">全体合計</span><span style="font-family:'DM Mono',monospace;font-size:18px;font-weight:700;">${fy(grandTotal)}</span></div>`;
+    html+=`<div style="margin-bottom:14px;padding:12px 16px;background:var(--bg3);border-radius:8px;display:flex;justify-content:space-between;align-items:center;"><span style="font-weight:700;">全体合計</span><span style="font-family:'DM Mono',monospace;font-size:18px;font-weight:700;">${DomSafety.text(fy(grandTotal))}</span></div>`;
     // 事業部別
     html+=`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-bottom:14px;">`;
     divs.forEach(div=>{
       const t=divTotal(div);
-      html+=`<div class="kpi-card"><div class="kpi-label">${div}</div><div class="kpi-value" style="font-size:18px;">${fy(t)}</div></div>`;
+      html+=`<div class="kpi-card"><div class="kpi-label">${DomSafety.text(div)}</div><div class="kpi-value" style="font-size:18px;">${DomSafety.text(fy(t))}</div></div>`;
     });
     html+=`</div>`;
     // 各部署個別
     html+=`<div class="card-title" style="margin-bottom:8px;font-size:12px;">部署別内訳</div><table><thead><tr><th>部署</th><th>事業部</th><th class="td-mono">今月売上</th></tr></thead><tbody>`;
     [...db.stores].sort((a,b)=>(a.division||'').localeCompare(b.division||'')).forEach(s=>{
       const t=storeTotal(s.id);
-      html+=`<tr><td><strong>${s.name}</strong>${s.dept?` <span style="font-size:11px;color:var(--text2)">${s.dept}</span>`:''}</td><td><span style="font-size:11px;padding:2px 7px;border-radius:4px;background:var(--bg3);color:var(--text2)">${s.division||'未設定'}</span></td><td class="td-mono">${fy(t)}</td></tr>`;
+      html+=`<tr><td><strong>${DomSafety.text(s.name)}</strong>${s.dept?` <span style="font-size:11px;color:var(--text2)">${DomSafety.text(s.dept)}</span>`:''}</td><td><span style="font-size:11px;padding:2px 7px;border-radius:4px;background:var(--bg3);color:var(--text2)">${DomSafety.text(s.division||'未設定')}</span></td><td class="td-mono">${DomSafety.text(fy(t))}</td></tr>`;
     });
     html+=`</tbody></table></div>`;
   }
@@ -1938,8 +1828,8 @@ function openSalesEdit(editId,kind,baseId){
   document.getElementById('se-date').value=row.date||'';
   document.getElementById('se-name').value=row.name||'';
   document.getElementById('se-amount').value=row.amount||'';
-  document.getElementById('se-category').innerHTML=(db.cats.service||DEF_CATS).map(c=>`<option value="${c}"${c===row.type?' selected':''}>${c}</option>`).join('');
-  document.getElementById('se-route').innerHTML='<option value="">未選択</option>'+(db.cats.route||DEF_ROUTES).map(r=>`<option value="${r}"${r===row.route?' selected':''}>${r}</option>`).join('');
+  document.getElementById('se-category').innerHTML=(db.cats.service||DEF_CATS).map(c=>`<option value="${DomSafety.text(c)}"${DomSafety.text(c===row.type?' selected':'')}>${DomSafety.text(c)}</option>`).join('');
+  document.getElementById('se-route').innerHTML='<option value="">未選択</option>'+(db.cats.route||DEF_ROUTES).map(r=>`<option value="${DomSafety.text(r)}"${DomSafety.text(r===row.route?' selected':'')}>${DomSafety.text(r)}</option>`).join('');
   document.getElementById('se-edit-id').value=editId;
   document.getElementById('se-kind').value=kind;
   document.getElementById('se-base-id').value=baseId||'';
@@ -1969,10 +1859,15 @@ async function renderSalesSummary(){
   if(_ssRendering)return;
   _ssRendering=true;
   const month=document.getElementById('ss-month').value;
-  if(!month)return;
+  if(!month){_ssRendering=false;return;}
+  try{
   const wrap=document.getElementById('ss-table-wrap');
   wrap.innerHTML='<div style="text-align:center;padding:40px;color:var(--text2);">読み込み中...</div>';
 
+  const summaryUser=appAuth.context()?.profile?.auth_user_id,summaryEpoch=globalThis._salesLoadEpoch;
+  const overrides=await sbGet('sales_overrides','order=date,id');
+  if(!summaryUser||appAuth.context()?.profile?.auth_user_id!==summaryUser||summaryEpoch!==globalThis._salesLoadEpoch)throw new SafeAuth.AccessError('ログイン状態が変わりました。',401);
+  db.sales_overrides=overrides;
   // 売上データ取得（売上予定一覧と同じ基準）
   async function getSalesForMonth(m){
     const schedSales=await loadScheduleSales(m, true);
@@ -1995,13 +1890,12 @@ async function renderSalesSummary(){
         byStore[sid]=(byStore[sid]||0)+amt;
       });
     });
+    for(const sid of new Set(db.cleaning_monthly.filter(r=>r.month===m).map(r=>r.store_id)))cleaningMonthRecords(sid,m);
     // FM売上報告（cleaning_monthly）を加算
     db.cleaning_monthly.filter(r=>r.month===m).forEach(rec=>{
       const master=db.cleaning_masters.find(mas=>mas.id===rec.master_id);
       if(!master||!master.store_id)return;
-      const amt=rec.amount_override!=null?Number(rec.amount_override):
-        (master.contract_type==='定額'?Number(master.unit_price||0):
-         Math.round(Number(master.unit_price||0)*(Number(rec.count)||0)));
+      const amt=cleaningRecordAmount(master,rec);
       if(amt>0)byStore[master.store_id]=(byStore[master.store_id]||0)+amt;
     });
     return byStore;
@@ -2034,7 +1928,7 @@ async function renderSalesSummary(){
   function fv(v){return v?fy(v):'—';}
 
   // 店舗リスト（sort_order順）
-  const stores=db.stores;
+  const stores=getStoresForPageFeature('sales-summary').view;
   // 事業部グループ（順番維持）
   const divNames=[];const divGroups={};
   stores.forEach(s=>{
@@ -2056,16 +1950,16 @@ async function renderSalesSummary(){
   let h=`<table style="border-collapse:collapse;font-size:12px;">`;
 
   // ヘッダー行1（事業部名）
-  h+=`<thead><tr><th colspan="2" style="${TH}"></th>`;
+  h+=`<thead><tr><th colspan="2" style="${DomSafety.text(TH)}"></th>`;
   divNames.forEach(div=>{
-    h+=`<th colspan="${divGroups[div].length}" style="${TH}text-align:center;">${div}</th>`;
+    h+=`<th colspan="${DomSafety.text(divGroups[div].length)}" style="${DomSafety.text(TH)}text-align:center;">${DomSafety.text(div)}</th>`;
   });
-  h+=`<th style="${TH}text-align:center;">合計</th></tr>`;
+  h+=`<th style="${DomSafety.text(TH)}text-align:center;">合計</th></tr>`;
 
   // ヘッダー行2（店舗名）
-  h+=`<tr><th colspan="2" style="${TH}"></th>`;
-  stores.forEach(s=>{h+=`<th style="${TH}text-align:center;min-width:65px;">${s.name}</th>`;});
-  h+=`<th style="${TH}text-align:center;min-width:75px;">合計</th></tr></thead><tbody>`;
+  h+=`<tr><th colspan="2" style="${DomSafety.text(TH)}"></th>`;
+  stores.forEach(s=>{h+=`<th style="${DomSafety.text(TH)}text-align:center;min-width:65px;">${DomSafety.text(s.name)}</th>`;});
+  h+=`<th style="${DomSafety.text(TH)}text-align:center;min-width:75px;">合計</th></tr></thead><tbody>`;
 
   // セクション定義
   const sections=[
@@ -2145,9 +2039,9 @@ async function renderSalesSummary(){
       h+=`<tr>`;
       if(ri===0){
         const labelStyle=`border:1px solid var(--border);text-align:center;font-weight:600;font-size:11px;background:var(--bg3);padding:4px 8px;white-space:nowrap;`;
-        h+=`<td rowspan="5" style="${labelStyle}">${sec.label}</td>`;
+        h+=`<td rowspan="5" style="${DomSafety.text(labelStyle)}">${DomSafety.text(sec.label)}</td>`;
       }
-      h+=`<td style="${TDL}">${row.label}</td>`;
+      h+=`<td style="${DomSafety.text(TDL)}">${DomSafety.text(row.label)}</td>`;
       if(isDivSection){
         // 事業部ごとにcolspan結合
         divNames.forEach(div=>{
@@ -2155,24 +2049,24 @@ async function renderSalesSummary(){
           const sid=divGroups[div][0]?.id;
           const v=sid?row.getter(sid):null;
           const display=row.isRate?(v||'—'):(typeof v==='number'?fv(v):'—');
-          h+=`<td colspan="${cnt}" style="${TD}text-align:center;">${display}</td>`;
+          h+=`<td colspan="${DomSafety.text(cnt)}" style="${DomSafety.text(TD)}text-align:center;">${DomSafety.text(display)}</td>`;
         });
       } else {
         // 各店個別表示
         stores.forEach(s=>{
           const v=row.getter(s.id);
           const display=row.isRate?(v||'—'):(typeof v==='number'?fv(v):'—');
-          h+=`<td style="${TD}">${display}</td>`;
+          h+=`<td style="${DomSafety.text(TD)}">${DomSafety.text(display)}</td>`;
         });
       }
-      h+=`<td style="${TDT}">${sec.totalGetter(row.label)}</td>`;
+      h+=`<td style="${DomSafety.text(TDT)}">${DomSafety.text(sec.totalGetter(row.label))}</td>`;
       h+=`</tr>`;
     });
   });
 
   h+=`</tbody></table>`;
   wrap.innerHTML=h;
-  _ssRendering=false;
+  }finally{_ssRendering=false;}
 }
 function renderSettings(){
   renderCatTags('fm_stores');renderCatTags('division');renderCatTags('service');renderCatTags('route');
@@ -2187,74 +2081,36 @@ const DIV_FEATURE_OPTIONS=[
   {key:'daily-list',label:'日報一覧',group:'閲覧'},
   {key:'monthly-list',label:'月間報告一覧',group:'閲覧'},
 ];
-function renderDivisionFeatures(){
-  const body=document.getElementById('division-features-body');if(!body)return;
-  const divs=db.cats.division||[];
-  const features=db.cats.division_features||{};
-  if(!divs.length){body.innerHTML='<p style="color:var(--text2);font-size:12px;">先に事業部を登録してください。</p>';return;}
-  const inputOpts=DIV_FEATURE_OPTIONS.filter(o=>o.group==='入力');
-  const viewOpts=DIV_FEATURE_OPTIONS.filter(o=>o.group==='閲覧');
-  let h='<div style="display:flex;flex-direction:column;gap:16px;">';
-  divs.forEach(div=>{
-    const df=features[div]||{input:[],view:[]};
-    h+=`<div style="border:1px solid var(--border);border-radius:10px;padding:12px 16px;">
-      <div style="font-weight:700;margin-bottom:10px;">${div}</div>
-      <div style="display:flex;gap:24px;flex-wrap:wrap;">
-        <div><div style="font-size:11px;color:var(--text2);margin-bottom:6px;">入力</div>`;
-    inputOpts.forEach(o=>{
-      const checked=(df.input||[]).includes(o.key)?'checked':'';
-      h+=`<label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;margin-bottom:4px;"><input type="checkbox" data-div="${div}" data-group="input" data-key="${o.key}" ${checked}> ${o.label}</label>`;
-    });
-    h+=`</div><div><div style="font-size:11px;color:var(--text2);margin-bottom:6px;">閲覧</div>`;
-    viewOpts.forEach(o=>{
-      const checked=(df.view||[]).includes(o.key)?'checked':'';
-      h+=`<label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;margin-bottom:4px;"><input type="checkbox" data-div="${div}" data-group="view" data-key="${o.key}" ${checked}> ${o.label}</label>`;
-    });
-    h+=`</div></div></div>`;
-  });
-  h+='</div>';
-  body.innerHTML=h;
-}
-async function saveDivisionFeatures(){
-  const divs=db.cats.division||[];
-  const features={};
-  divs.forEach(div=>{
-    const inputs=[...document.querySelectorAll(`input[data-div="${div}"][data-group="input"]:checked`)].map(el=>el.dataset.key);
-    const views=[...document.querySelectorAll(`input[data-div="${div}"][data-group="view"]:checked`)].map(el=>el.dataset.key);
-    features[div]={input:inputs,view:views};
-  });
-  db.cats.division_features=features;
-  await sbUpsert('cats',{id:1,service:db.cats.service,route:db.cats.route,division:db.cats.division,fm_stores:db.cats.fm_stores,division_features:features});
-  toast('事業部機能設定を保存しました');
-}
-function renderCatTags(k){const el=document.getElementById('cat-'+k+'-tags');if(!el)return;el.innerHTML=(db.cats[k]||[]).map((c,i)=>`<span class="tag">${c}<button class="tag-del" onclick="removeCat('${k}',${i})">✕</button></span>`).join('');}
-async function addCat(k){const inp=document.getElementById('cat-'+k+'-input'),v=inp.value.trim();if(!v)return;if((db.cats[k]||[]).includes(v)){alert('すでに存在します');return;}if(!db.cats[k])db.cats[k]=[];db.cats[k].push(v);await sbUpsert('cats',{id:1,service:db.cats.service,route:db.cats.route,division:db.cats.division,fm_stores:db.cats.fm_stores});inp.value='';renderCatTags(k);toast('追加しました');}
-async function removeCat(k,i){if(!confirm('削除しますか？'))return;db.cats[k].splice(i,1);await sbUpsert('cats',{id:1,service:db.cats.service,route:db.cats.route,division:db.cats.division,fm_stores:db.cats.fm_stores});renderCatTags(k);toast('削除しました');}
+function renderDivisionFeatures(){const body=document.getElementById('division-features-body');if(body)body.textContent='旧事業部別の入力・閲覧設定は権限として使用しません。個人別のアクセス管理を利用してください。';}
+async function saveDivisionFeatures(){throw new SafeAuth.AccessError('旧事業部別設定は変更できません。個人別のアクセス管理を利用してください。');}
+function renderCatTags(k){const el=document.getElementById('cat-'+k+'-tags');if(!el)return;el.innerHTML=(db.cats[k]||[]).map((c,i)=>`<span class="tag">${DomSafety.text(c)}<button class="tag-del" onclick="removeCat(${DomSafety.eventArg(k)},${DomSafety.eventArg(i)})">✕</button></span>`).join('');}
+async function addCat(k){const inp=document.getElementById('cat-'+k+'-input'),v=inp.value.trim();if(!v)return;if((db.cats[k]||[]).includes(v)){alert('すでに存在します');return;}const next={...db.cats,[k]:[...(db.cats[k]||[]),v]};await sbUpsert('cats',{id:1,service:next.service,route:next.route,division:next.division,fm_stores:next.fm_stores});db.cats=next;inp.value='';renderCatTags(k);toast('追加しました');}
+async function removeCat(k,i){if(!confirm('削除しますか？'))return;const next={...db.cats,[k]:(db.cats[k]||[]).filter((_,index)=>index!==i)};await sbUpsert('cats',{id:1,service:next.service,route:next.route,division:next.division,fm_stores:next.fm_stores});db.cats=next;renderCatTags(k);toast('削除しました');}
 
 // EXPORT
-function initExportPage(){const months=[...new Set([...db.daily.map(d=>(d.date||'').slice(0,7)),...db.monthly.map(m=>m.month)].filter(Boolean))].sort().reverse();['export-sales-month','export-daily-month','print-monthly-select','print-sales-select'].forEach(id=>{const el=document.getElementById(id);if(!el)return;const f=el.options[0].outerHTML;el.innerHTML=f+months.map(m=>`<option value="${m}">${m}</option>`).join('');});}
+function initExportPage(){document.getElementById('close-month').value=thisMonth();const months=[...new Set([...db.daily.map(d=>(d.date||'').slice(0,7)),...db.monthly.map(m=>m.month)].filter(Boolean))].sort().reverse();['export-sales-month','export-daily-month','print-monthly-select','print-sales-select'].forEach(id=>{const el=document.getElementById(id);if(!el)return;const f=el.options[0].outerHTML;el.innerHTML=f+months.map(m=>`<option value="${DomSafety.text(m)}">${DomSafety.text(m)}</option>`).join('');});}
 function dlCSV(fn,rows){const bom='\uFEFF',csv=bom+rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));a.download=fn;a.click();URL.revokeObjectURL(a.href);}
+async function createClosingSnapshot(){
+  const el=document.getElementById('close-result'),button=document.getElementById('close-create'),download=document.getElementById('close-download');
+  window._dailyCloseSnapshot=null;download.disabled=true;button.disabled=true;el.textContent='集計中...';
+  try{const ids=db.stores.filter(s=>(activeStoreFilter==='all'||s.id===activeStoreFilter)&&appAuth.canSales(s.id,'daily',false)).map(s=>s.id);const result=await appAuth.dailyCloseSnapshot(document.getElementById('close-month').value,ids);window._dailyCloseSnapshot=result;el.textContent=`対象月: ${result.month}\n集計時刻: ${result.as_of}\n日報件数: ${result.reports}\n合計: ${result.total}円\n`+result.stores.map(s=>`店舗 ${s.store_id}: ${s.total}円 (${s.reports}件)`).join('\n');download.disabled=false;}
+  catch(e){el.textContent='集計できませんでした。';showAppError(e);}finally{button.disabled=false;}
+}
+function downloadClosingSnapshot(){const result=window._dailyCloseSnapshot;if(!result||!appAuth.context())throw new SafeAuth.AccessError('締め集計を作成してください。');const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='日報売上締め_'+result.month+'.json';a.click();URL.revokeObjectURL(url);}
 function exportSalesCSV(){const month=document.getElementById('export-sales-month').value;let src=fbStore(db.daily);if(month)src=src.filter(d=>(d.date||'').startsWith(month));const rows=[['日付','店舗','作成者','区分','顧客名','売上(税抜)','その他売上','商品売上','経路']];src.sort((a,b)=>a.date>b.date?1:-1).forEach(d=>(d.serviceRows||[]).forEach(r=>{if(r.name)rows.push([d.date,gs(d.storeId).name,d.author,r.type,r.name,r.amount||0,r.otherSales||0,r.goodsSales||0,r.route||'']);}));if(rows.length===1){alert('データがありません');return;}dlCSV(`売上_${month||'all'}.csv`,rows);toast('CSVをダウンロードしました');}
 function exportDailyCSV(){const month=document.getElementById('export-daily-month').value;let src=fbStore(db.daily);if(month)src=src.filter(d=>(d.date||'').startsWith(month));if(!src.length){alert('データがありません');return;}dlCSV(`日報_${month||'all'}.csv`,[['日付','店舗','作成者','天候','件数','売上計','ST支払','パート人件費','訪問','見積','契約','TEL','ポスティング','紹介'],...src.sort((a,b)=>a.date>b.date?1:-1).map(d=>([d.date,gs(d.storeId).name,d.author,d.weather,(d.serviceRows||[]).filter(r=>r.name).length,dTotal(d),stTotal(d),partCost(d),d.visit||0,d.estimate||0,d.contract||0,d.tel||0,d.posting||0,d.referral||0]))]);toast('CSVをダウンロードしました');}
 function exportMonthlyCSV(){const data=fbStore(db.monthly);if(!data.length){alert('データがありません');return;}dlCSV('月間報告.csv',[['年月','店舗','担当者','予算','実績','件数','見積','訪問','TEL','新規契約'],...data.sort((a,b)=>a.month>b.month?1:-1).map(m=>[m.month,gs(m.storeId).name,m.manager,m.budget||0,m.actual||0,m.count||0,m.estimate||0,m.visit||0,m.tel||0,m.newContract||m.new_contract||0])]);toast('CSVをダウンロードしました');}
 function printMonthlyReport(){const month=document.getElementById('print-monthly-select').value;if(!month){alert('月を選択してください');return;}const m=fbStore(db.monthly).find(r=>r.month===month);if(!m){alert('そのデータがありません');return;}document.getElementById('print-content').innerHTML=buildMPrint(m,gs(m.storeId).name);document.getElementById('print-modal').classList.add('open');}
-function printSalesReport(){const month=document.getElementById('print-sales-select').value;if(!month){alert('月を選択してください');return;}let src=fbStore(db.daily).filter(d=>(d.date||'').startsWith(month));if(!src.length){alert('そのデータがありません');return;}const all=[];src.forEach(d=>(d.serviceRows||[]).forEach(r=>{if(r.name)all.push({date:d.date,store:gs(d.storeId).name,type:r.type||'その他',name:r.name,amount:Number(r.amount)||0,other:Number(r.otherSales)||0,goods:Number(r.goodsSales)||0,route:r.route||''});}));all.sort((a,b)=>a.date>b.date?1:-1);const grand=all.reduce((a,r)=>a+r.amount+r.other+r.goods,0);document.getElementById('print-content').innerHTML=`<div style="padding:8px 0;"><div style="border-bottom:2px solid var(--border);padding-bottom:12px;margin-bottom:16px;"><div style="font-size:19px;font-weight:700;margin-bottom:3px;">${month} 月間売上一覧</div></div><div style="font-size:26px;font-weight:700;margin-bottom:16px;font-family:'DM Mono',monospace;">総合計: ${fy(grand)}</div><table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr>${['日付','店舗','区分','顧客名','売上(税抜)','その他','商品','経路'].map(h=>`<th style="text-align:left;padding:7px 10px;border:1px solid var(--border);background:var(--bg3);font-size:11px;">${h}</th>`).join('')}</tr></thead><tbody>${all.map(r=>`<tr>${[r.date,r.store,r.type,r.name,fy(r.amount),r.other>0?fy(r.other):'—',r.goods>0?fy(r.goods):'—',r.route||'—'].map(v=>`<td style="padding:7px 10px;border:1px solid var(--border);">${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;document.getElementById('print-modal').classList.add('open');}
-function buildMPrint(m,storeName){const a=Number(m.actual)||0,b=Number(m.budget)||0,l=Number(m.lastyear)||0,c=Number(m.count)||0,rate=b>0?(a/b*100).toFixed(1)+'%':'—',vsL=l>0?(a/l*100).toFixed(1)+'%':'—',up=c>0?fy(Math.round(a/c)):'—';return`<div style="padding:8px 0;"><div style="border-bottom:2px solid var(--border);padding-bottom:12px;margin-bottom:16px;"><div style="font-size:19px;font-weight:700;margin-bottom:3px;">${m.month} 月間運営報告書</div><div style="font-size:12px;color:var(--text2);">${storeName}　報告日: ${m.reportDate||m.report_date||''}　担当: ${m.manager||''}</div></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;">${[['売上予算',fy(b)],['売上実績',fy(a)],['達成率',rate],['昨対比',vsL],['件数',c+'件'],['客単価',up]].map(([k,v])=>`<div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:11px 13px;"><div style="font-size:11px;color:var(--text2);margin-bottom:3px;">${k}</div><div style="font-size:16px;font-weight:600;font-family:'DM Mono',monospace;">${v}</div></div>`).join('')}</div><table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:14px;"><thead><tr><th style="text-align:left;padding:7px 10px;border:1px solid var(--border);background:var(--bg3);font-size:11px;">営業指標</th><th style="text-align:right;padding:7px 10px;border:1px solid var(--border);background:var(--bg3);font-size:11px;">件数</th></tr></thead><tbody>${[['見積',m.estimate],['訪問',m.visit],['TELアポ',m.tel],['ポスティング',m.posting],['新規契約',m.newContract||m.new_contract],['紹介',m.referral]].map(([k,v])=>`<tr><td style="padding:7px 10px;border:1px solid var(--border);">${k}</td><td style="text-align:right;padding:7px 10px;border:1px solid var(--border);">${v||0}</td></tr>`).join('')}</tbody></table>${[['4. 実施したこと',m.done],['5. 課題・改善点',m.issue],['6. 来月の活動予定',m.next]].filter(([,v])=>v).map(([k,v])=>`<div style="margin-bottom:12px;"><div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:5px;">${k}</div><div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:11px 13px;font-size:13px;line-height:1.7;white-space:pre-wrap;">${v}</div></div>`).join('')}</div>`;}
+function printSalesReport(){const month=document.getElementById('print-sales-select').value;if(!month){alert('月を選択してください');return;}let src=fbStore(db.daily).filter(d=>(d.date||'').startsWith(month));if(!src.length){alert('そのデータがありません');return;}const all=[];src.forEach(d=>(d.serviceRows||[]).forEach(r=>{if(r.name)all.push({date:d.date,store:gs(d.storeId).name,type:r.type||'その他',name:r.name,amount:Number(r.amount)||0,other:Number(r.otherSales)||0,goods:Number(r.goodsSales)||0,route:r.route||''});}));all.sort((a,b)=>a.date>b.date?1:-1);const grand=all.reduce((a,r)=>a+r.amount+r.other+r.goods,0);document.getElementById('print-content').innerHTML=`<div style="padding:8px 0;"><div style="border-bottom:2px solid var(--border);padding-bottom:12px;margin-bottom:16px;"><div style="font-size:19px;font-weight:700;margin-bottom:3px;">${DomSafety.text(month)} 月間売上一覧</div></div><div style="font-size:26px;font-weight:700;margin-bottom:16px;font-family:'DM Mono',monospace;">総合計: ${DomSafety.text(fy(grand))}</div><table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr>${['日付','店舗','区分','顧客名','売上(税抜)','その他','商品','経路'].map(h=>`<th style="text-align:left;padding:7px 10px;border:1px solid var(--border);background:var(--bg3);font-size:11px;">${DomSafety.text(h)}</th>`).join('')}</tr></thead><tbody>${all.map(r=>`<tr>${[r.date,r.store,r.type,r.name,fy(r.amount),r.other>0?fy(r.other):'—',r.goods>0?fy(r.goods):'—',r.route||'—'].map(v=>`<td style="padding:7px 10px;border:1px solid var(--border);">${DomSafety.text(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;document.getElementById('print-modal').classList.add('open');}
+function buildMPrint(m,storeName){const a=Number(m.actual)||0,b=Number(m.budget)||0,l=Number(m.lastyear)||0,c=Number(m.count)||0,rate=b>0?(a/b*100).toFixed(1)+'%':'—',vsL=l>0?(a/l*100).toFixed(1)+'%':'—',up=c>0?fy(Math.round(a/c)):'—';return`<div style="padding:8px 0;"><div style="border-bottom:2px solid var(--border);padding-bottom:12px;margin-bottom:16px;"><div style="font-size:19px;font-weight:700;margin-bottom:3px;">${DomSafety.text(m.month)} 月間運営報告書</div><div style="font-size:12px;color:var(--text2);">${DomSafety.text(storeName)}　報告日: ${DomSafety.text(m.reportDate||m.report_date||'')}　担当: ${DomSafety.text(m.manager||'')}</div></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;">${[['売上予算',fy(b)],['売上実績',fy(a)],['達成率',rate],['昨対比',vsL],['件数',c+'件'],['客単価',up]].map(([k,v])=>`<div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:11px 13px;"><div style="font-size:11px;color:var(--text2);margin-bottom:3px;">${DomSafety.text(k)}</div><div style="font-size:16px;font-weight:600;font-family:'DM Mono',monospace;">${DomSafety.text(v)}</div></div>`).join('')}</div><table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:14px;"><thead><tr><th style="text-align:left;padding:7px 10px;border:1px solid var(--border);background:var(--bg3);font-size:11px;">営業指標</th><th style="text-align:right;padding:7px 10px;border:1px solid var(--border);background:var(--bg3);font-size:11px;">件数</th></tr></thead><tbody>${[['見積',m.estimate],['訪問',m.visit],['TELアポ',m.tel],['ポスティング',m.posting],['新規契約',m.newContract||m.new_contract],['紹介',m.referral]].map(([k,v])=>`<tr><td style="padding:7px 10px;border:1px solid var(--border);">${DomSafety.text(k)}</td><td style="text-align:right;padding:7px 10px;border:1px solid var(--border);">${DomSafety.text(v||0)}</td></tr>`).join('')}</tbody></table>${[['4. 実施したこと',m.done],['5. 課題・改善点',m.issue],['6. 来月の活動予定',m.next]].filter(([,v])=>v).map(([k,v])=>`<div style="margin-bottom:12px;"><div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:5px;">${DomSafety.text(k)}</div><div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:11px 13px;font-size:13px;line-height:1.7;white-space:pre-wrap;">${DomSafety.text(v)}</div></div>`).join('')}</div>`;}
 function exportBackup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download=`backup_${today()}.json`;a.click();URL.revokeObjectURL(a.href);toast('バックアップを保存しました');}
 
 // 入力用店舗ID（入力セレクトで選んだ店舗）
-function inputStoreId(){
-  return activeInputStore||currentUser.storeId;
-}
+function inputStoreId(){const allowed=getStoresForPageFeature(currentSalesPage).input;return allowed.some(s=>s.id===activeInputStore)?activeInputStore:'';}
 // 入力用店舗名（店舗名+部署）
 function inputStoreName(){
   const st=db.stores.find(s=>s.id===inputStoreId())||{};
   return (st.name||'—')+((st.dept&&st.dept.trim())?' '+st.dept.trim():'');
-}
-
-function updStoreHidden(){
-  const checked=[...document.querySelectorAll('#um-store-checks input:checked')].map(c=>c.value);
-  document.getElementById('um-store').value=checked[0]||'';
 }
 
 function closeModal(id){document.getElementById(id).classList.remove('open');}
@@ -2265,7 +2121,49 @@ document.addEventListener('mousemove',e=>{if(_salesModalDragStart&&(Math.abs(e.c
 document.addEventListener('mouseup',()=>{setTimeout(()=>{_salesModalDragging=false;_salesModalDragStart=null;},100);});
 ['print-modal','store-modal','user-modal','cleaning-master-modal','sales-edit-modal'].forEach(id=>{document.getElementById(id).addEventListener('click',function(e){if(e.target===this&&!_salesModalDragging){if(id==='print-modal')closePrintModal();else closeModal(id);}});});
 
-(async()=>{showLoading(true);const restored=await tryRestore();showLoading(false);if(restored)startApp();})();
+// Explicit per-feature action authorization. Legacy role labels are display-only.
+function salesActionScope(name,id){
+  const row=(list)=>list.find(r=>r.id===id);
+  if(['editDailyReport','delDaily'].includes(name))return ['daily',(row(db.daily)||{}).storeId||(row(db.daily)||{}).store_id];
+  if(name==='delMonthly')return ['monthly',(row(db.monthly)||{}).storeId||(row(db.monthly)||{}).store_id];
+  if(name==='openSalesEdit')return ['sales_overrides',(window._salesListAll||[]).find(r=>r.editId===id)?.store_id];
+  if(name==='saveSalesEdit')return ['sales_overrides',document.getElementById('se-store-id')?.value||(window._salesListAll||[]).find(r=>r.editId===document.getElementById('se-edit-id')?.value)?.store_id];
+  if(name==='deleteCleaningMaster')return ['cleaning',(row(db.cleaning_masters)||{}).store_id];
+  if(name==='openCleaningMasterModal')return ['cleaning',id?(row(db.cleaning_masters)||{}).store_id:myCleaningStores()[0]?.id];
+  if(name==='saveCleaningMaster')return ['cleaning',document.getElementById('cl-store-sel')?.value];
+  if(name==='saveDaily')return ['daily',inputStoreId()];
+  if(name==='saveMonthly')return ['monthly',inputStoreId()];
+  if(['addStoreRoute','removeStoreRoute','resetStoreRoutes'].includes(name))return ['routes',curRouteStore()?.id];
+  if(['saveBudget','delBudget','editBudget'].includes(name))return ['budgets',curBudgetStore()?.id];
+  return null;
+}
+function salesActionAllowed(name,id){
+  if(['delDaily','delMonthly'].includes(name))return false;
+  if(['saveDivisionFeatures','saveStoreOrder','storeDrop','openStoreModal','saveStore','delStore','clMoveChildUp','clMoveChildDown','clMoveUp','clMoveDown','importBackup','openUserModal','saveUser','delUser'].includes(name))return false;
+  if(['saveDivisionFeatures','addCat','removeCat'].includes(name))return appAuth.context()?.sales?.can_manage_settings===true;
+  if(name==='saveAllCleaningMonthly'){const list=db.cleaning_masters.filter(m=>clVisIds().includes(m.store_id)&&m.active!==false);return list.length>0&&list.every(m=>appAuth.canSales(m.store_id,'cleaning',true));}
+  const scope=salesActionScope(name,id);return scope?appAuth.canSales(scope[1],scope[0],true):true;
+}
+function updateSalesActionControls(){
+  for(const id of ['route-add-input']){const el=document.getElementById(id);if(el)el.disabled=!appAuth.canSales(curRouteStore()?.id,'routes',true);}
+  for(const id of ['budget-month','budget-amount']){const el=document.getElementById(id);if(el)el.disabled=!appAuth.canSales(curBudgetStore()?.id,'budgets',true);}
+  for(const el of document.querySelectorAll('button[onclick],input[onchange]')){
+    const handler=el.getAttribute('onclick')||el.getAttribute('onchange')||'',match=handler.match(/^\s*([A-Za-z]\w*)\(/);if(!match)continue;
+    const arg=handler.match(/^\s*\w+\(JSON\.parse\(("(?:\\.|[^"\\])*")\)/);let id;
+    if(arg){try{id=JSON.parse(JSON.parse(arg[1]));}catch{el.disabled=true;continue;}}
+    if(!salesActionAllowed(match[1],id)){el.disabled=true;el.dataset.scopeDisabled='1';el.title=['delDaily','delMonthly'].includes(match[1])?'初回再開では削除を停止しています。':'編集権限がないか、安全な一括処理の準備中です。';}
+    else if(el.dataset.scopeDisabled==='1'){el.disabled=false;delete el.dataset.scopeDisabled;el.title='';}
+  }
+  for(const row of document.querySelectorAll('#cl-monthly-body tr[data-mid]')){const master=db.cleaning_masters.find(m=>m.id===row.dataset.mid);for(const el of row.querySelectorAll('input,select,textarea'))el.disabled=!master||!appAuth.canSales(master.store_id,'cleaning',true);}
+}
+let _salesWriteBusy=false;
+const _salesGuardedActions=['saveDaily','saveMonthly','editDailyReport','delDaily','delMonthly','openSalesEdit','saveSalesEdit','openCleaningMasterModal','saveCleaningMaster','deleteCleaningMaster','saveAllCleaningMonthly','addStoreRoute','removeStoreRoute','resetStoreRoutes','saveBudget','delBudget','editBudget','saveDivisionFeatures','addCat','removeCat','openStoreModal','saveStore','delStore','openUserModal','saveUser','delUser','importBackup'];
+for(const name of _salesGuardedActions){const original=window[name];if(typeof original!=='function')continue;window[name]=function(...args){if(!salesActionAllowed(name,args[0]))throw new SafeAuth.AccessError('この操作は許可されていないか、安全な管理機能の準備中です。変更していません。');const writing=/^(save|del|add|remove|reset|import)/.test(name);if(writing&&_salesWriteBusy)throw new SafeAuth.AccessError('保存処理中です。完了までお待ちください。');if(writing)_salesWriteBusy=true;try{const result=original.apply(this,args);if(writing&&result&&typeof result.then==='function')return result.finally(()=>{_salesWriteBusy=false;});if(writing)_salesWriteBusy=false;return result;}catch(error){if(writing)_salesWriteBusy=false;throw error;}};}
+for(const name of ['showPage','renderDailyList','renderMonthlyList','renderSalesList','renderCleaningMonthly','renderCleaningMasters','renderStoreRoutes','renderBudgets','renderSettings','openCleaningMasterModal','openSalesEdit','onViewFilterChange','onInputFilterChange']){const original=window[name];window[name]=function(...args){const result=original.apply(this,args);if(result&&typeof result.then==='function')return result.finally(updateSalesActionControls);updateSalesActionControls();return result;};}
+
+window.addEventListener('error',event=>{if(event.error instanceof SafeAuth.AccessError){event.preventDefault();showAppError(event.error);}});
+window.addEventListener('unhandledrejection',event=>{event.preventDefault();showAppError(event.reason);});
+(async()=>{try{showLoading(true);const restored=await tryRestore();if(restored)startApp();else if(!appAuth.isConfigured()){const el=document.getElementById('login-err');el.textContent='安全な復旧準備中です。本番への接続は停止しています。';el.style.display='block';}}catch(e){showAppError(e);}finally{showLoading(false);}})();
 </script>
 <script>
 if('serviceWorker' in navigator){
@@ -2276,3 +2174,4 @@ if('serviceWorker' in navigator){
 </script>
 </body>
 </html>
+
