@@ -9,9 +9,9 @@
 <form id="login"><label>メール<input name="email" type="email" autocomplete="username" required></label><label>パスワード<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label><button>管理者ログイン</button></form>
 <main id="owner" hidden>
 <button id="reload">一覧を更新</button><button id="logout">ログアウト</button>
-<form id="invite"><h2>招待メールを送る</h2><label>表示名<input name="name" maxlength="80" required></label><label>招待先メール<input name="email" type="email" required maxlength="254"></label><button>招待を送る</button><p>招待しただけではアプリは使えません。相手がメールを確認したあと、下で利用範囲を設定して承認します。</p></form>
+<form id="invite"><h2>招待メールを送る</h2><label>表示名<input name="name" maxlength="80" required></label><label>招待先メール<input name="email" type="email" required maxlength="254"></label><button>招待を送る</button><p>招待しただけではアプリは使えません。招待したら、本人のメール確認を待たずに、下で利用範囲を設定して承認できます。</p></form>
 <section><h2>利用範囲を設定する</h2><label>利用者<select id="person"></select></label><p id="detail"></p>
 <form id="scope" hidden><div id="grids"></div><button id="save">この権限で承認・保存</button><button type="button" id="revoke">利用を停止</button></form></section>
 </main>
 <p id="status" role="status" aria-live="polite"></p>
-<script defer src="../vendor/supabase.js"></script><script defer src="config.js"></script><script defer src="app.js"></script></html>
+<script defer src="../vendor/supabase.js"></script><script defer src="config.js"></script><script defer src="app-preapprove.js"></script></html>
