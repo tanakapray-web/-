@@ -28,9 +28,12 @@ verify.onclick=async()=>{if(stopped||!link)return;const pending=link;link=null;a
 fallback.onsubmit=async e=>{
  e.preventDefault();
  if(stopped||fallback.hidden)return;
- const pending=input.value.trim();input.value='';
+ const value=input.value.trim();input.value='';
+ if(!value){status.textContent='欄が空です。メールの確認コードかリンクを貼り付けてください。';input.focus();return;}
+ // A displayed invite credential uses the same high-entropy TokenHash as the old fragment.
+ const pending=/^[0-9a-f]{56}$/.test(value)?location.origin+location.pathname+'#token_hash='+value+'&type=invite':value;
  try{SafeOnboarding.parseLink(pending);}catch(err){
-  status.textContent='案内メールのリンク全体をコピーして貼り付けてください。';
+  status.textContent='メールに書かれた確認コードか、メールのリンク全体をコピーして貼り付けてください。';
   input.focus();return;
  }
  await check(pending);
