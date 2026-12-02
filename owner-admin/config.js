@@ -1,0 +1,1 @@
+window.PRAY_OWNER_ADMIN = Object.freeze({enabled:true,origin:'https://tanakapray-web.github.io',pagePath:'/-/owner-admin/index.html',api:'https://nxaepscqkxpldvunbhri.supabase.co',publishableKey:'sb_publishable_9sDcDJjq0wCdAP_9AkEXeQ_tvectEFa'});
