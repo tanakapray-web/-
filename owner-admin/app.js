@@ -6,7 +6,7 @@ const client=allowed?window.supabase.createClient(cfg.api,cfg.publishableKey,{au
 let selected=null,snapshot=null,busy=false;
 const sets=[['営業（日報・月報）','sales',$=>$.stores],['スケジュール：店舗','schedule_store',$=>$.stores],['スケジュール：部署','schedule_dept',$=>$.departments]];
 function show(p){selected=p;$('scope').hidden=!p;$('grids').replaceChildren();if(!p){$('detail').textContent='';return;}
- $('detail').textContent=p.state==='approved'?'利用中':p.state==='revoked'?'利用停止中':p.ready?'確認済み・承認待ち':'招待済み・メール確認待ち';
+ $('detail').textContent=p.state==='approved'?'利用権限設定済み（ログインできたかは未確認）':p.state==='revoked'?'利用停止中':p.ready?'メール確認済み・承認待ち（パスワード設定は未確認）':'招待済み・メール確認待ち';
  $('save').disabled=p.state==='revoked'||(p.state==='pending'&&!p.ready);$('revoke').disabled=p.state==='revoked';
  for(const [label,k,rows] of sets){const h=document.createElement('h3');h.textContent=label;const t=document.createElement('table');$('grids').append(h,t);
   for(const item of rows(snapshot)){const tr=t.insertRow(),name=tr.insertCell();name.textContent=item.name;
@@ -19,7 +19,7 @@ async function reload(){const prev=selected?.email;snapshot=await rpc('list',{})
 function clear(){snapshot=null;selected=null;$('person').replaceChildren();show(null);$('owner').hidden=true;$('login').hidden=false;}
 async function work(fn){if(busy)return;busy=true;try{await fn();}catch(e){if(e?.code==='42501'){await client.auth.signOut({scope:'local'}).catch(()=>{});clear();status('このアカウントには管理権限がありません。');}else status('完了を確認できません。一覧を更新してから確認してください。');}finally{busy=false;}}
 $('login').onsubmit=e=>{e.preventDefault();if(busy)return;if(!client){status('管理画面を開けませんでした。ページを開き直してください。');return;}const f=new FormData(e.target),email=f.get('email').trim();let password=f.get('password');f.delete('password');e.target.reset();work(async()=>{let error;try{({error}=await client.auth.signInWithPassword({email,password}));}finally{password='';}if(error){status('ログイン情報を確認してください。');return;}await reload();$('owner').hidden=false;$('login').hidden=true;status('');});};
-$('reload').onclick=()=>work(reload);
+$('reload').onclick=()=>work(async()=>{await reload();status('利用者一覧を更新しました。');});
 $('logout').onclick=()=>work(async()=>{clear();await client.auth.signOut({scope:'local'});status('ログアウトしました。');});
 $('person').onchange=()=>show(snapshot?.people.find(p=>p.email===$('person').value));
 $('invite').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),email=f.get('email'),name=f.get('name');if(!confirm(email+' に招待メールを送りますか？'))return;work(async()=>{const {data,error}=await client.functions.invoke('pray-invite-user',{body:{email,name}});if(error){await reload();status('招待メールの送信結果を確認できません。再送せず、一覧を確認してください。');return;}e.target.reset();await reload();status(data.message);});};
