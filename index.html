@@ -479,7 +479,7 @@ tbody td{padding:10px 12px;color:var(--text);}
       <div class="card">
         <div style="display:flex;gap:8px;margin-bottom:18px;">
           <button id="cl-tab-monthly" class="btn btn-primary btn-sm" onclick="showCleaningTab('monthly')">月次入力</button>
-          <button id="cl-tab-masters" class="btn btn-ghost btn-sm" onclick="showCleaningTab('masters')">マスタ管理</button>
+          <button id="cl-tab-masters" class="btn btn-ghost btn-sm" onclick="showCleaningTab('masters')">マスタ閲覧</button>
         </div>
         <!-- 月次入力 -->
         <div id="cl-monthly-view">
@@ -1678,7 +1678,8 @@ async function saveAllCleaningMonthly(){
     rows.push({...rec,id:existing?.id||uid()});
   }
   if(!rows.length)throw new SafeAuth.AccessError('保存対象がありません。');
-  const result=await sbUpsert('cleaning_monthly',rows);
+  const expected=rows.map(row=>db.cleaning_monthly.find(r=>r.master_id===row.master_id&&r.month===row.month)||null);
+  const result=await appAuth.saveCleaningMonthly(rows,expected);
   if(!Array.isArray(result)||result.length!==rows.length||rows.some(row=>!result.some(saved=>saved.id===row.id)))throw new SafeAuth.AccessError('一括保存の結果を確認できません。再読み込みしてください。');
   const ids=new Set(rows.map(row=>row.id));db.cleaning_monthly=[...db.cleaning_monthly.filter(row=>!ids.has(row.id)),...result];
   toast(`${masters.length}件 保存しました`);renderCleaningMonthly();
@@ -2138,7 +2139,7 @@ function salesActionScope(name,id){
   return null;
 }
 function salesActionAllowed(name,id){
-  if(['delDaily','delMonthly'].includes(name))return false;
+  if(['delDaily','delMonthly','openCleaningMasterModal','saveCleaningMaster','deleteCleaningMaster'].includes(name))return false;
   if(['saveDivisionFeatures','saveStoreOrder','storeDrop','openStoreModal','saveStore','delStore','clMoveChildUp','clMoveChildDown','clMoveUp','clMoveDown','importBackup','openUserModal','saveUser','delUser'].includes(name))return false;
   if(['saveDivisionFeatures','addCat','removeCat'].includes(name))return appAuth.context()?.sales?.can_manage_settings===true;
   if(name==='saveAllCleaningMonthly'){const list=db.cleaning_masters.filter(m=>clVisIds().includes(m.store_id)&&m.active!==false);return list.length>0&&list.every(m=>appAuth.canSales(m.store_id,'cleaning',true));}
