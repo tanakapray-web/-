@@ -205,6 +205,7 @@ tbody td{padding:10px 12px;color:var(--text);}
 <script src="vendor/supabase.js"></script>
 <script src="dom-safety.js"></script>
 <script src="auth-client.js"></script>
+<script src="account-management.js"></script>
 </head>
 <body>
 
@@ -541,11 +542,9 @@ tbody td{padding:10px 12px;color:var(--text);}
     </div>
 
     <!-- ADMIN: USERS -->
-    <div class="page" id="page-admin-users">
-      <div class="page-header"><h1>アカウント管理</h1></div>
-      <div class="card"><div class="card-header"><div class="card-title">ユーザー一覧</div><button class="btn btn-primary btn-sm" onclick="openUserModal()">＋ 追加</button></div><table><thead><tr><th>ID</th><th>氏名</th><th>所属店舗</th><th>部署</th><th>役職</th><th>権限</th><th>操作</th></tr></thead><tbody id="users-tbody"></tbody></table></div>
-    </div>
-
+    <div class="page" id="page-admin-users"><div class="page-header"><h1>利用者・権限管理</h1></div><div class="card" id="account-management-panel"></div></div>
+    <div class="page" id="page-account-invite"><div class="page-header"><h1>招待・承認</h1></div><div class="card" id="invitation-management-panel"></div></div>
+    <div class="page" id="page-my-access"><div class="page-header"><h1>自分の権限</h1></div><div class="card" id="my-access-panel"></div></div>
     <!-- ADMIN: ALL STORES SALES -->
     <div class="page" id="page-admin-sales">
       <div class="page-header"><h1>全店舗 売上報告</h1></div>
@@ -691,7 +690,7 @@ let db={stores:[],users:[],daily:[],monthly:[],cats:{service:[...DEF_CATS],route
 let currentUser=null,activeStoreFilter='all',activeInputStore='';
 let currentSalesPage='dashboard';
 function salesPageFeatures(page){const map={daily:['daily'],'monthly-report':['monthly'],cleaning:['cleaning'],'daily-list':['daily'],'monthly-list':['monthly'],'store-routes':['routes'],budget:['budgets'],'sales-list':['daily','sales_overrides','schedule_lookup'],'sales-summary':['daily','cleaning','sales_overrides','schedule_lookup','budgets'],dashboard:['daily','monthly','cleaning','budgets'],export:['daily','monthly','cleaning']};return map[page]||[];}
-function salesPageAllowed(page){if(page==='dashboard')return true;if(page==='admin-users')return appAuth.context()?.access_admin?.can_manage_access===true;if(page==='admin-settings')return appAuth.context()?.sales?.can_manage_settings===true;if(page.startsWith('admin-'))return false;const write=['daily','monthly-report'].includes(page);return db.stores.some(s=>salesPageFeatures(page).some(f=>appAuth.canSales(s.id,f,write)));}
+function salesPageAllowed(page){if(page==='dashboard'||page==='my-access')return true;if(page==='account-invite')return appAuth.context()?.access_admin?.can_invite===true;if(page==='admin-users')return appAuth.context()?.access_admin?.can_manage_access===true;if(page==='admin-settings')return appAuth.context()?.sales?.can_manage_settings===true;if(page.startsWith('admin-'))return false;const write=['daily','monthly-report'].includes(page);return db.stores.some(s=>salesPageFeatures(page).some(f=>appAuth.canSales(s.id,f,write)));}
 function requireSalesFeature(storeId,feature){appAuth.assertSales(storeId,feature,true);}
 
 let pendingSchedules=[]; // スケジュールから読み込んだデータ一時保存
@@ -784,12 +783,12 @@ function startApp(){
   const st=gs(currentUser.storeId);
   const storeObj=db.stores.find(s=>s.id===currentUser.storeId)||{};
   document.getElementById('sb-store-name').textContent=(storeObj.name||'—')+((storeObj.dept&&storeObj.dept.trim())?' '+storeObj.dept.trim():'');document.getElementById('sb-name').textContent=currentUser.name;
-  document.getElementById('sb-role').textContent=RL[currentUser.role]||currentUser.role;document.getElementById('sb-avatar').textContent=currentUser.name.slice(0,1);
+  document.getElementById('sb-role').textContent=PrayAccountManagement.roleLabel(appAuth.context());document.getElementById('sb-avatar').textContent=currentUser.name.slice(0,1);
   document.getElementById('topbar-date').textContent=new Date().toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'});
   buildSidebar('dashboard');buildStoreFilter();
   updateStoreDisplay();
   document.getElementById('filter-month').value=thisMonth();document.getElementById('filter-daily-month').value=thisMonth();document.getElementById('admin-filter-month').value=thisMonth();
-  showPage('dashboard');
+  const requested=new URLSearchParams(location.search).get('page');showPage(requested==='invite'&&salesPageAllowed('account-invite')?'account-invite':'dashboard');
 }
 function getUserFeatures(){return {input:['daily','monthly-report'].filter(p=>salesPageAllowed(p)),view:['cleaning','sales-list','sales-summary','daily-list','monthly-list'].filter(p=>salesPageAllowed(p))};}
 function toggleSidebar(){
@@ -829,7 +828,9 @@ function buildSidebar(activePage){
   ].filter(Boolean).join('');
   if(viewItems)h+=`<div class="nav-label">閲覧</div>${viewItems}`;
   if(salesPageAllowed('export')||salesPageAllowed('store-routes')||salesPageAllowed('budget'))h+=`<div class="nav-label">ツール</div>${salesPageAllowed('export')?ni('export','⬇️','エクスポート'):''}${salesPageAllowed('store-routes')?ni('store-routes','🛣️','経路設定'):''}${salesPageAllowed('budget')?ni('budget','💰','予算設定'):''}`;
-  if(salesPageAllowed('admin-users')||salesPageAllowed('admin-settings'))h+='<div class="nav-label">管理者</div>'+(salesPageAllowed('admin-users')?ni('admin-users','👥','アクセス管理'):'')+(salesPageAllowed('admin-settings')?ni('admin-settings','⚙️','マスタ設定'):'');
+  if(salesPageAllowed('account-invite'))h+='<div class="nav-label">招待</div>'+ni('account-invite','✉️','招待・承認');
+  if(salesPageAllowed('admin-users')||salesPageAllowed('admin-settings'))h+='<div class="nav-label">管理</div>'+(salesPageAllowed('admin-users')?ni('admin-users','👥','利用者・権限管理'):'')+(salesPageAllowed('admin-settings')?ni('admin-settings','⚙️','マスタ設定'):'');
+  h+=ni('my-access','🔐','自分の権限');
   document.getElementById('sidebar-nav').innerHTML=h;
   document.getElementById('nav-'+activePage)?.classList.add('active');
 }
@@ -899,7 +900,7 @@ function updateStoreDisplay(){
   const dStore=document.getElementById('d-store');if(dStore)dStore.value=inputStoreName();
   const mrStore=document.getElementById('mr-store');if(mrStore)mrStore.value=inputStoreName();
 }
-const PT={'dashboard':'ダッシュボード','daily':'デイリーレポート入力','monthly-report':'月間運営報告','cleaning':'売上報告(FM)','sales-list':'売上予定一覧','sales-summary':'売上予定合計','daily-list':'日報一覧','monthly-list':'月間報告一覧','export':'エクスポート','store-routes':'スポット獲得経路の設定','budget':'予算設定','admin-stores':'店舗管理','admin-users':'アカウント管理','admin-settings':'マスタ設定'};
+const PT={'dashboard':'ダッシュボード','daily':'デイリーレポート入力','monthly-report':'月間運営報告','cleaning':'売上報告(FM)','sales-list':'売上予定一覧','sales-summary':'売上予定合計','daily-list':'日報一覧','monthly-list':'月間報告一覧','export':'エクスポート','store-routes':'スポット獲得経路の設定','budget':'予算設定','admin-stores':'店舗管理','admin-users':'利用者・権限管理','account-invite':'招待・承認','my-access':'自分の権限','admin-settings':'マスタ設定'};
 function showPage(id){
   const r=currentUser.role;
   if(!salesPageAllowed(id)){showAppError(new SafeAuth.AccessError('この画面の利用権限がありません。'));return;}
@@ -930,7 +931,8 @@ function showPage(id){
   document.getElementById('sidebar-overlay')?.classList.remove('open');
   // ページに応じてフィルターを更新
   if(typeof updateFiltersForPage==='function')updateFiltersForPage(id);
-  if(id==='dashboard')renderDashboard();else if(id==='daily')initDailyForm();else if(id==='monthly-report')initMonthlyForm();else if(id==='sales-list')renderSalesList().catch(showAppError);else if(id==='sales-summary')initSalesSummary();else if(id==='daily-list')renderDailyList();else if(id==='monthly-list')renderMonthlyList();else if(id==='export')initExportPage();else if(id==='cleaning')initCleaningPage();else if(id==='store-routes')initStoreRoutes();else if(id==='budget')initBudgets();else if(id==='admin-stores')renderStores();else if(id==='admin-users')renderUsers();else if(id==='admin-settings')renderSettings();
+  if(['admin-users','account-invite','my-access'].includes(id)){if(vfw)vfw.style.display='none';if(ifw)ifw.style.display='none';}
+  if(id==='dashboard')renderDashboard();else if(id==='daily')initDailyForm();else if(id==='monthly-report')initMonthlyForm();else if(id==='sales-list')renderSalesList().catch(showAppError);else if(id==='sales-summary')initSalesSummary();else if(id==='daily-list')renderDailyList();else if(id==='monthly-list')renderMonthlyList();else if(id==='export')initExportPage();else if(id==='cleaning')initCleaningPage();else if(id==='store-routes')initStoreRoutes();else if(id==='budget')initBudgets();else if(id==='admin-stores')renderStores();else if(id==='admin-users'||id==='account-invite'||id==='my-access')PrayAccountManagement.render(id,appAuth);else if(id==='admin-settings')renderSettings();
 }
 function visIds(){const allowed=getStoresForPageFeature(currentSalesPage).view.map(s=>s.id);return activeStoreFilter==='all'?allowed:allowed.filter(id=>id===activeStoreFilter);}
 function fbStore(arr){const ids=visIds();return arr.filter(r=>ids.includes(r.storeId||r.store_id));}
