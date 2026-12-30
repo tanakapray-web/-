@@ -260,6 +260,16 @@
       if(!response.ok||!Array.isArray(result))throw new AccessError('店舗情報の閲覧が許可されていません。',response.status||403);
       return result;
     }
+    async function manageFMLedger(action,input){
+      if(app!=='sales'||!['archive','move','reorder'].includes(action)||!input||!Array.isArray(input.expected)||!input.expected.length)throw new AccessError('操作内容を確認してください。');
+      const start=generation;await refreshContext();for(const row of input.expected)assertSales(row.store_id,'cleaning',true);if(action==='move')assertSales(input.target.store_id,'cleaning',true);
+      const {session}=await verifiedSession();if(start!==generation)throw new AccessError('ログイン状態が変わりました。',401);
+      const response=await safeFetch(checkConfig()+'/rest/v1/rpc/app_fm_ledger_manage',{method:'POST',headers:{apikey:config.publishableKey,Authorization:`Bearer ${session.access_token}`,'Content-Type':'application/json'},body:JSON.stringify({p_action:action,p_input:input})});
+      let result;try{result=await response.json();}catch{}
+      if(start!==generation)throw new AccessError('ログイン状態が変わりました。',401);
+      if(!response.ok||result?.ok!==true)throw new AccessError(response.status===409?'台帳が変更されたか、指定月以降の売上が登録済みです。最新データと適用月を確認してください。':response.status===403?'対象または移動先の編集権限がありません。':'台帳の操作を完了できません。選択内容を確認してください。',response.status);
+      return result;
+    }
     async function saveCleaningMaster(row,expected){
       if(app!=='sales'||!row||typeof row.id!=='string'||!row.id||typeof row.store_id!=='string')throw new AccessError('台帳の保存対象を確認してください。');
       const start=generation;await refreshContext();assertSales(row.store_id,'cleaning',true);
@@ -355,7 +365,7 @@
       }
       return result;
     }
-    return { accountRequest, dailyCloseSnapshot, signIn, restore, signOut, refreshContext, request, adminRequest, setAttendanceCell, readStoreDetails, saveCleaningMaster, saveCleaningMonthly, deleteCleaningMaster, canSchedule, canSales, assertSchedule, assertSales,
+    return { accountRequest, dailyCloseSnapshot, signIn, restore, signOut, refreshContext, request, adminRequest, setAttendanceCell, readStoreDetails, manageFMLedger, saveCleaningMaster, saveCleaningMonthly, deleteCleaningMaster, canSchedule, canSales, assertSchedule, assertSales,
       context: () => access, clear, isConfigured: () => config.enabled === true };
   }
   function revisionHeaders(value){if(!Number.isSafeInteger(value)||value<0)throw new AccessError('記録の版を確認できません。入力内容を控え、再読み込みして開き直してください。',409);return {'X-Pray-Expected-Revision':String(value)};}

@@ -1474,12 +1474,13 @@ async function delBudget(m){const s=curBudgetStore();if(!s||!s.budgets)return;if
 function myCleaningStores(){return db.stores.filter(s=>appAuth.canSales(s.id,'cleaning',true));}
 function clVisIds(){return visIds().filter(id=>appAuth.canSales(id,'cleaning',false));}
 // Match the amount displayed by the FM monthly entry screen, including zero overrides.
+function fmContractForMonth(m,month){return /^\d{4}-(0[1-9]|1[0-2])$/.test(month)&&(!m.valid_from_month||m.valid_from_month<=month)&&(!m.valid_until_month||month<m.valid_until_month)&&(m.active!==false||!!m.valid_until_month);}
 function cleaningType(master,record){return record?.contract_type_snapshot??master.contract_type??'定額';}
 function cleaningUnit(master,record){return Number(record?.unit_price_snapshot??master.unit_price??0);}
 function cleaningRecordAmount(master,record){const type=cleaningType(master,record);if(record&&record.amount_override!=null)return Number(record.amount_override)||0;if(['その他売上','商品売上'].includes(type))return 0;const unit=record&&record.unit_price_override!=null?Number(record.unit_price_override):cleaningUnit(master,record);const count=record?Number(record.count)||0:(type==='定額'?1:0);return Math.round(unit*count);}
 function fmBreakdown(storeId,month){const totals={};if(!isFMStore(storeId))return totals;const records=cleaningMonthRecords(storeId,month);for(const m of db.cleaning_masters.filter(x=>x.store_id===storeId&&records.has(x.id))){const r=records.get(m.id);const t=cleaningType(m,r);const key=['定額','回数制'].includes(t)?'定期':t==='商品売上'?'商品':t==='その他売上'?'その他':t;totals[key]=(totals[key]||0)+cleaningRecordAmount(m,r);}return totals;}
 function cleaningMonthRecords(storeId,month){const records=new Map();for(const r of db.cleaning_monthly.filter(r=>r.month===month&&r.store_id===storeId)){if(records.has(r.master_id))throw new SafeAuth.AccessError('同じ顧客・月のFM記録が重複しています。集計せず管理者に確認してください。',409);records.set(r.master_id,r);}return records;}
-function getCleaningTotal(storeId,month){if(!db.cleaning_masters||!db.cleaning_monthly)return 0;const records=cleaningMonthRecords(storeId,month),masters=db.cleaning_masters.filter(m=>m.store_id===storeId&&(records.has(m.id)||m.active!==false));return masters.reduce((sum,m)=>sum+(isFMStore(storeId)&&!records.has(m.id)?0:cleaningRecordAmount(m,records.get(m.id))),0);}
+function getCleaningTotal(storeId,month){if(!db.cleaning_masters||!db.cleaning_monthly)return 0;const records=cleaningMonthRecords(storeId,month),masters=db.cleaning_masters.filter(m=>m.store_id===storeId&&(records.has(m.id)||fmContractForMonth(m,month)));return masters.reduce((sum,m)=>sum+(isFMStore(storeId)&&!records.has(m.id)?0:cleaningRecordAmount(m,records.get(m.id))),0);}
 async function initCleaningPage(){
   try{const[ms,mo]=await Promise.all([sbGet('cleaning_masters','order=sort_order,id'),sbGet('cleaning_monthly','')]);db.cleaning_masters=ms||[];db.cleaning_monthly=mo||[];}catch(e){db.cleaning_masters=[];db.cleaning_monthly=[];showAppError(e);throw e;}
   if(!document.getElementById('cl-month').value)document.getElementById('cl-month').value=thisMonth();
@@ -1496,12 +1497,13 @@ const CL_TYPE_STYLE={'定額':'background:rgba(47,116,208,.12);color:var(--accen
 function renderCleaningMonthly(){
   const month=document.getElementById('cl-month').value;
   const sids=clVisIds();
-  const masters=db.cleaning_masters.filter(m=>sids.includes(m.store_id)&&m.active!==false);
+  const masters=db.cleaning_masters.filter(m=>sids.includes(m.store_id)&&(fmContractForMonth(m,month)||db.cleaning_monthly.some(r=>r.master_id===m.id&&r.store_id===m.store_id&&r.month===month)));
   const body=document.getElementById('cl-monthly-body');
   if(!masters.length){body.innerHTML='<p style="color:var(--text2);padding:16px 0;">顧客が登録されていません。「台帳管理」から追加してください。</p>';return;}
   const recs={};db.cleaning_monthly.filter(r=>r.month===month&&sids.includes(r.store_id)).forEach(r=>recs[r.master_id]=r);
-  const parents=masters.filter(m=>!m.parent_id);
-  const childMap={};masters.filter(m=>m.parent_id).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)||(a.id||'').localeCompare(b.id||'')).forEach(m=>{if(!childMap[m.parent_id])childMap[m.parent_id]=[];childMap[m.parent_id].push(m);});
+  const shownIds=new Set(masters.map(m=>m.id));
+  const parents=masters.filter(m=>!m.parent_id||!shownIds.has(m.parent_id));
+  const childMap={};masters.filter(m=>m.parent_id&&shownIds.has(m.parent_id)).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)||(a.id||'').localeCompare(b.id||'')).forEach(m=>{if(!childMap[m.parent_id])childMap[m.parent_id]=[];childMap[m.parent_id].push(m);});
 
   // 登録店ごとにグループ化
   const storeGroups={};const storeOrder=[];
@@ -1664,7 +1666,7 @@ function calcClRowBase(mid,val){const base=Number(val)||0;const tax=Math.floor(b
 async function saveAllCleaningMonthly(){
   const month=document.getElementById('cl-month').value;if(!month){alert('対象月を選んでください');return;}
   const sids=clVisIds();
-  const masters=db.cleaning_masters.filter(m=>sids.includes(m.store_id)&&m.active!==false&&appAuth.canSales(m.store_id,'cleaning',true));
+  const masters=db.cleaning_masters.filter(m=>sids.includes(m.store_id)&&fmContractForMonth(m,month)&&appAuth.canSales(m.store_id,'cleaning',true));
   for(const sid of sids)cleaningMonthRecords(sid,month);
   const rows=[];
   for(const m of masters){
@@ -1701,11 +1703,12 @@ function sortClosingDate(a,b){
 }
 function renderCleaningMasters(){
   const sids=clVisIds();
-  const masters=db.cleaning_masters.filter(m=>sids.includes(m.store_id));
+  const masters=db.cleaning_masters.filter(m=>sids.includes(m.store_id)&&m.active!==false);
   const body=document.getElementById('cl-masters-body');
   if(!masters.length){body.innerHTML='<p style="color:var(--text2);">顧客が登録されていません。</p>';return;}
-  const parents=masters.filter(m=>!m.parent_id).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
-  const childMap={};masters.filter(m=>m.parent_id).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)||(a.id||'').localeCompare(b.id||'')).forEach(m=>{if(!childMap[m.parent_id])childMap[m.parent_id]=[];childMap[m.parent_id].push(m);});
+  const shownIds=new Set(masters.map(m=>m.id));
+  const parents=masters.filter(m=>!m.parent_id||!shownIds.has(m.parent_id)).sort(fmSort);
+  const childMap={};masters.filter(m=>m.parent_id&&shownIds.has(m.parent_id)).sort(fmSort).forEach(m=>{if(!childMap[m.parent_id])childMap[m.parent_id]=[];childMap[m.parent_id].push(m);});
   const storeGroups={};const storeOrder=[];
   parents.forEach(p=>{
     const st=p.reg_store||'未設定';
@@ -1730,10 +1733,10 @@ function renderCleaningMasters(){
         <th colspan="8" style="background:var(--bg2);text-align:left;padding:6px 12px;font-size:12px;color:var(--text2);">📅 ${DomSafety.text(dateKey)}締め</th>
       </tr><tr><th style="width:60px;text-align:center;">順番</th><th style="min-width:200px">顧客名</th><th>顧客コード</th><th>種別</th><th class="cl-mono">単価(税抜)</th><th>備考</th><th>操作</th></tr></thead><tbody>`;
       groupParents.forEach((p,pi)=>{
-        const isFirst=pi===0;const isLast=pi===groupParents.length-1;
+        const siblings=fmSiblings(p);const at=siblings.findIndex(x=>x.id===p.id);const isFirst=at<=0;const isLast=at===siblings.length-1;
         const upBtn=isFirst?`<button class="btn btn-sm" style="opacity:.3;cursor:default;" disabled>↑</button>`:`<button class="btn btn-sm" onclick="clMoveUp(${DomSafety.eventArg(p.id)},${DomSafety.eventArg(storeName)},${DomSafety.eventArg(dateKey)})">↑</button>`;
         const dnBtn=isLast?`<button class="btn btn-sm" style="opacity:.3;cursor:default;" disabled>↓</button>`:`<button class="btn btn-sm" onclick="clMoveDown(${DomSafety.eventArg(p.id)},${DomSafety.eventArg(storeName)},${DomSafety.eventArg(dateKey)})">↓</button>`;
-        html+=`<tr data-id="${DomSafety.text(p.id)}"><td style="text-align:center;">${upBtn}${dnBtn}</td><td>${DomSafety.text(p.name)}</td><td style="font-size:12px;color:var(--text3)">${DomSafety.text(p.contract_no||'')}</td><td><span class="cl-ttag" style="${DomSafety.text(CL_TYPE_STYLE[p.contract_type||'定額']||'')}">${DomSafety.text(p.contract_type||'定額')}</span></td><td class="cl-mono">${DomSafety.text(p.unit_price?fy(Number(p.unit_price)):'')}</td><td style="font-size:12px;color:var(--text2)">${DomSafety.text(p.note||'')}</td><td class="td-actions"><button class="btn btn-ghost btn-sm" onclick="openCleaningMasterModal(${DomSafety.eventArg(p.id)})">編集</button><button class="btn btn-danger btn-sm" onclick="deleteCleaningMaster(${DomSafety.eventArg(p.id)})">削除</button></td></tr>`;
+        html+=`<tr data-id="${DomSafety.text(p.id)}"><td style="text-align:center;">${upBtn}${dnBtn}</td><td>${DomSafety.text(p.name)}${p.valid_from_month?` <small>(${DomSafety.text(p.valid_from_month)}〜)</small>`:''}</td><td style="font-size:12px;color:var(--text3)">${DomSafety.text(p.contract_no||'')}</td><td><span class="cl-ttag" style="${DomSafety.text(CL_TYPE_STYLE[p.contract_type||'定額']||'')}">${DomSafety.text(p.contract_type||'定額')}</span></td><td class="cl-mono">${DomSafety.text(p.unit_price?fy(Number(p.unit_price)):'')}</td><td style="font-size:12px;color:var(--text2)">${DomSafety.text(p.note||'')}</td><td class="td-actions"><button class="btn btn-ghost btn-sm" onclick="openCleaningMasterModal(${DomSafety.eventArg(p.id)})">編集</button><button class="btn btn-danger btn-sm" onclick="deleteCleaningMaster(${DomSafety.eventArg(p.id)})">削除</button></td></tr>`;
         (childMap[p.id]||[]).forEach((c,ci)=>{
           const children=childMap[p.id];
           const isFirst=ci===0;const isLast=ci===children.length-1;
@@ -1750,15 +1753,16 @@ function renderCleaningMasters(){
   body.innerHTML=html;
 }
 
-async function clMoveChildUp(){throw new SafeAuth.AccessError('顧客の並び替えは一括処理を準備中です。変更していません。');}
-async function clMoveChildDown(){throw new SafeAuth.AccessError('顧客の並び替えは一括処理を準備中です。変更していません。');}
-function getGroupParents(storeName,dateKey){
-  const sids=clVisIds();
-  const masters=db.cleaning_masters.filter(m=>sids.includes(m.store_id)&&!m.parent_id).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
-  return masters.filter(m=>(m.reg_store||'未設定')===storeName&&(m.closing_date||'未設定')===dateKey);
-}
-async function clMoveUp(){throw new SafeAuth.AccessError('顧客の並び替えは一括処理を準備中です。変更していません。');}
-async function clMoveDown(){throw new SafeAuth.AccessError('顧客の並び替えは一括処理を準備中です。変更していません。');}
+function fmSort(a,b){return (a.sort_order||0)-(b.sort_order||0)||(a.id<b.id?-1:a.id>b.id?1:0);}
+function fmSiblings(root){return db.cleaning_masters.filter(m=>m.active!==false&&m.store_id===root.store_id&&(root.parent_id?m.parent_id===root.parent_id:!m.parent_id&&(m.reg_store||'未設定')===(root.reg_store||'未設定')&&(m.closing_date||'未設定')===(root.closing_date||'未設定'))).sort(fmSort);}
+function fmGroup(root){return db.cleaning_masters.filter(m=>m.active!==false&&(m.id===root.id||m.parent_id===root.id));}
+async function reloadFMLedger(){const [masters,monthly]=await Promise.all([sbGet('cleaning_masters','order=sort_order,id'),sbGet('cleaning_monthly','')]);db.cleaning_masters=masters||[];db.cleaning_monthly=monthly||[];}
+function fmEffectiveMonth(message){const month=prompt(message+'（YYYY-MM）',thisMonth());if(month===null)return null;if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw new SafeAuth.AccessError('年月を YYYY-MM 形式で入力してください。');return month;}
+async function fmReorder(id,direction){const root=db.cleaning_masters.find(m=>m.id===id&&m.active!==false);if(!root)throw new SafeAuth.AccessError('対象が見つかりません。');appAuth.assertSales(root.store_id,'cleaning',true);await appAuth.manageFMLedger('reorder',{id,direction,expected:fmSiblings(root)});await reloadFMLedger();renderCleaningMasters();}
+async function clMoveChildUp(id){return fmReorder(id,'up');}
+async function clMoveChildDown(id){return fmReorder(id,'down');}
+async function clMoveUp(id){return fmReorder(id,'up');}
+async function clMoveDown(id){return fmReorder(id,'down');}
 
 function openCleaningMasterModal(id){
   const m=id?db.cleaning_masters.find(x=>x.id===id):null;
@@ -1773,7 +1777,7 @@ function openCleaningMasterModal(id){
   document.getElementById('cl-note').value=m?m.note||'':'';
   document.getElementById('cl-edit-id').value=id||'';
   const sids=clVisIds();
-  const parents=db.cleaning_masters.filter(x=>sids.includes(x.store_id)&&appAuth.canSales(x.store_id,'cleaning',true)&&!x.parent_id&&x.id!==id);
+  const parents=db.cleaning_masters.filter(x=>x.active!==false&&sids.includes(x.store_id)&&appAuth.canSales(x.store_id,'cleaning',true)&&!x.parent_id&&x.id!==id);
   document.getElementById('cl-parent').innerHTML='<option value="">なし（親契約）</option>'+parents.map(p=>`<option value="${DomSafety.text(p.id)}"${DomSafety.text(m&&m.parent_id===p.id?' selected':'')}>${DomSafety.text(p.name)}</option>`).join('');
   document.getElementById('cl-store-sel').innerHTML=myCleaningStores().map(s=>`<option value="${DomSafety.text(s.id)}"${DomSafety.text(m&&m.store_id===s.id?' selected':'')}>${DomSafety.text(s.name)}${DomSafety.text(s.dept?' '+s.dept:'')}</option>`).join('');
   document.getElementById('cleaning-master-modal').classList.add('open');
@@ -1783,7 +1787,7 @@ async function saveCleaningMaster(){
   const eid=document.getElementById('cl-edit-id').value;
   const rec={name,contract_no:document.getElementById('cl-no').value.trim(),billing_code:document.getElementById('cl-billing-code').value.trim(),closing_date:document.getElementById('cl-closing-date').value.trim(),reg_store:document.getElementById('cl-reg-store').value.trim(),contract_type:document.getElementById('cl-type').value,unit_price:Number(document.getElementById('cl-price').value)||0,parent_id:document.getElementById('cl-parent').value||null,note:document.getElementById('cl-note').value.trim(),store_id:document.getElementById('cl-store-sel').value,active:true};
   const old=eid?db.cleaning_masters.find(m=>m.id===eid):null;
-  if(old&&(old.store_id!==rec.store_id||(old.parent_id||null)!==rec.parent_id))throw new SafeAuth.AccessError('既存顧客の店舗・親契約変更は安全な移行処理の準備中です。変更していません。');
+  if(old&&(old.store_id!==rec.store_id||(old.parent_id||null)!==rec.parent_id)){appAuth.assertSales(old.store_id,'cleaning',true);const month=fmEffectiveMonth('移動・親契約変更を適用する月を入力してください。既存売上は元の契約に残ります。');if(!month)return;const group=fmGroup(old);if(!confirm(group.length+' 件の契約を '+month+' から移動します。以前の売上は残ります。よろしいですか？'))return;await appAuth.manageFMLedger('move',{id:old.id,month,target:rec,expected:group});await reloadFMLedger();closeModal('cleaning-master-modal');renderCleaningMasters();toast('移動しました');return;}
   if(rec.parent_id){const parent=db.cleaning_masters.find(m=>m.id===rec.parent_id);if(!parent||parent.store_id!==rec.store_id||parent.parent_id||parent.id===eid)throw new SafeAuth.AccessError('同じ店舗の親契約を選択してください。');}
   if(eid&&!old)throw new SafeAuth.AccessError('台帳を開き直してください。');
   const saved=await appAuth.saveCleaningMaster({...rec,id:eid||uid()},old||null);
@@ -1792,7 +1796,7 @@ async function saveCleaningMaster(){
   db.cleaning_masters=refreshed[0]||[];db.cleaning_monthly=refreshed[1]||[];
   closeModal('cleaning-master-modal');renderCleaningMasters();toast(eid?'更新しました':'追加しました');
 }
-async function deleteCleaningMaster(id){const master=db.cleaning_masters.find(m=>m.id===id);if(!master)throw new SafeAuth.AccessError('顧客が見つかりません。');appAuth.assertSales(master.store_id,'cleaning',true);if(db.cleaning_masters.some(m=>m.parent_id===id))throw new SafeAuth.AccessError('子契約があるため削除できません。');if(!confirm('この顧客と月次記録を削除しますか？'))return;await appAuth.deleteCleaningMaster(id);db.cleaning_masters=db.cleaning_masters.filter(m=>m.id!==id);db.cleaning_monthly=db.cleaning_monthly.filter(m=>m.master_id!==id);renderCleaningMasters();toast('顧客と月次記録を削除しました');}
+async function deleteCleaningMaster(id){const root=db.cleaning_masters.find(m=>m.id===id&&m.active!==false);if(!root)throw new SafeAuth.AccessError('対象が見つかりません。');appAuth.assertSales(root.store_id,'cleaning',true);const month=fmEffectiveMonth('契約を終了し台帳から除外する月を入力してください。登録済みの売上は残ります。');if(!month)return;const group=fmGroup(root);if(!confirm(group.length+' 件の契約を '+month+' から終了します。過去の売上は削除されません。よろしいですか？'))return;await appAuth.manageFMLedger('archive',{id,month,expected:group});await reloadFMLedger();renderCleaningMasters();toast('契約を終了しました');}
 // ===== 売上報告ここまで =====
 function renderDashDivision(month){
   const el=document.getElementById('dash-division-section');if(!el)return;
@@ -2143,7 +2147,7 @@ function salesActionScope(name,id){
   if(name==='delMonthly')return ['monthly',(row(db.monthly)||{}).storeId||(row(db.monthly)||{}).store_id];
   if(name==='openSalesEdit')return ['sales_overrides',(window._salesListAll||[]).find(r=>r.editId===id)?.store_id];
   if(name==='saveSalesEdit')return ['sales_overrides',document.getElementById('se-store-id')?.value||(window._salesListAll||[]).find(r=>r.editId===document.getElementById('se-edit-id')?.value)?.store_id];
-  if(name==='deleteCleaningMaster')return ['cleaning',(row(db.cleaning_masters)||{}).store_id];
+  if(['deleteCleaningMaster','clMoveChildUp','clMoveChildDown','clMoveUp','clMoveDown'].includes(name))return ['cleaning',(row(db.cleaning_masters)||{}).store_id];
   if(name==='openCleaningMasterModal')return ['cleaning',id?(row(db.cleaning_masters)||{}).store_id:myCleaningStores()[0]?.id];
   if(name==='saveCleaningMaster')return ['cleaning',document.getElementById('cl-store-sel')?.value];
   if(name==='saveDaily')return ['daily',inputStoreId()];
@@ -2153,10 +2157,10 @@ function salesActionScope(name,id){
   return null;
 }
 function salesActionAllowed(name,id){
-  if(['delDaily','delMonthly','deleteCleaningMaster'].includes(name))return false;
-  if(['saveDivisionFeatures','saveStoreOrder','storeDrop','openStoreModal','saveStore','delStore','clMoveChildUp','clMoveChildDown','clMoveUp','clMoveDown','importBackup','openUserModal','saveUser','delUser'].includes(name))return false;
+  if(['delDaily','delMonthly'].includes(name))return false;
+  if(['saveDivisionFeatures','saveStoreOrder','storeDrop','openStoreModal','saveStore','delStore','importBackup','openUserModal','saveUser','delUser'].includes(name))return false;
   if(['saveDivisionFeatures','addCat','removeCat'].includes(name))return appAuth.context()?.sales?.can_manage_settings===true;
-  if(name==='saveAllCleaningMonthly'){const list=db.cleaning_masters.filter(m=>clVisIds().includes(m.store_id)&&m.active!==false);return list.some(m=>appAuth.canSales(m.store_id,'cleaning',true));}
+  if(name==='saveAllCleaningMonthly'){const list=db.cleaning_masters.filter(m=>clVisIds().includes(m.store_id)&&fmContractForMonth(m,document.getElementById('cl-month').value));return list.some(m=>appAuth.canSales(m.store_id,'cleaning',true));}
   const scope=salesActionScope(name,id);return scope?appAuth.canSales(scope[1],scope[0],true):true;
 }
 function updateSalesActionControls(){
@@ -2169,11 +2173,11 @@ function updateSalesActionControls(){
     if(!salesActionAllowed(match[1],id)){el.disabled=true;el.dataset.scopeDisabled='1';el.title=['delDaily','delMonthly'].includes(match[1])?'初回再開では削除を停止しています。':'編集権限がないか、安全な一括処理の準備中です。';}
     else if(el.dataset.scopeDisabled==='1'){el.disabled=false;delete el.dataset.scopeDisabled;el.title='';}
   }
-  for(const row of document.querySelectorAll('#cl-monthly-body tr[data-mid]')){const master=db.cleaning_masters.find(m=>m.id===row.dataset.mid);for(const el of row.querySelectorAll('input,select,textarea'))el.disabled=!master||!appAuth.canSales(master.store_id,'cleaning',true);}
+  for(const row of document.querySelectorAll('#cl-monthly-body tr[data-mid]')){const master=db.cleaning_masters.find(m=>m.id===row.dataset.mid);for(const el of row.querySelectorAll('input,select,textarea'))el.disabled=!master||!fmContractForMonth(master,document.getElementById('cl-month').value)||!appAuth.canSales(master.store_id,'cleaning',true);}
 }
 let _salesWriteBusy=false;
-const _salesGuardedActions=['saveDaily','saveMonthly','editDailyReport','delDaily','delMonthly','openSalesEdit','saveSalesEdit','openCleaningMasterModal','saveCleaningMaster','deleteCleaningMaster','saveAllCleaningMonthly','addStoreRoute','removeStoreRoute','resetStoreRoutes','saveBudget','delBudget','editBudget','saveDivisionFeatures','addCat','removeCat','openStoreModal','saveStore','delStore','openUserModal','saveUser','delUser','importBackup'];
-for(const name of _salesGuardedActions){const original=window[name];if(typeof original!=='function')continue;window[name]=function(...args){if(!salesActionAllowed(name,args[0]))throw new SafeAuth.AccessError('この操作は許可されていないか、安全な管理機能の準備中です。変更していません。');const writing=/^(save|del|add|remove|reset|import)/.test(name);if(writing&&_salesWriteBusy)throw new SafeAuth.AccessError('保存処理中です。完了までお待ちください。');if(writing)_salesWriteBusy=true;try{const result=original.apply(this,args);if(writing&&result&&typeof result.then==='function')return result.finally(()=>{_salesWriteBusy=false;});if(writing)_salesWriteBusy=false;return result;}catch(error){if(writing)_salesWriteBusy=false;throw error;}};}
+const _salesGuardedActions=['saveDaily','saveMonthly','editDailyReport','delDaily','delMonthly','openSalesEdit','saveSalesEdit','openCleaningMasterModal','saveCleaningMaster','deleteCleaningMaster','clMoveChildUp','clMoveChildDown','clMoveUp','clMoveDown','saveAllCleaningMonthly','addStoreRoute','removeStoreRoute','resetStoreRoutes','saveBudget','delBudget','editBudget','saveDivisionFeatures','addCat','removeCat','openStoreModal','saveStore','delStore','openUserModal','saveUser','delUser','importBackup'];
+for(const name of _salesGuardedActions){const original=window[name];if(typeof original!=='function')continue;window[name]=function(...args){if(!salesActionAllowed(name,args[0]))throw new SafeAuth.AccessError('この操作は許可されていないか、安全な管理機能の準備中です。変更していません。');const writing=/^(save|del|add|remove|reset|import|clMove)/.test(name);if(writing&&_salesWriteBusy)throw new SafeAuth.AccessError('保存処理中です。完了までお待ちください。');if(writing)_salesWriteBusy=true;try{const result=original.apply(this,args);if(writing&&result&&typeof result.then==='function')return result.finally(()=>{_salesWriteBusy=false;});if(writing)_salesWriteBusy=false;return result;}catch(error){if(writing)_salesWriteBusy=false;throw error;}};}
 for(const name of ['showPage','renderDailyList','renderMonthlyList','renderSalesList','renderCleaningMonthly','renderCleaningMasters','renderStoreRoutes','renderBudgets','renderSettings','openCleaningMasterModal','openSalesEdit','onViewFilterChange','onInputFilterChange']){const original=window[name];window[name]=function(...args){const result=original.apply(this,args);if(result&&typeof result.then==='function')return result.finally(updateSalesActionControls);updateSalesActionControls();return result;};}
 
 window.addEventListener('error',event=>{if(event.error instanceof SafeAuth.AccessError){event.preventDefault();showAppError(event.error);}});
