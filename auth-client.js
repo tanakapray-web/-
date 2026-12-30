@@ -16,7 +16,8 @@
       feature_scopes[key] = { view_store_ids: ids(value?.view_store_ids), edit_store_ids: ids(value?.edit_store_ids) };
     }
     return Object.freeze({
-      access_admin: Object.freeze({can_manage_access: raw.access_admin?.can_manage_access === true}),
+      access_admin: Object.freeze({can_manage_access: raw.access_admin?.can_manage_access === true,is_owner:raw.access_admin?.is_owner===true,can_invite:raw.access_admin?.can_invite===true}),
+      scope_directory: Object.freeze({stores:Array.isArray(raw.scope_directory?.stores)?raw.scope_directory.stores:[],departments:Array.isArray(raw.scope_directory?.departments)?raw.scope_directory.departments:[]}),
       profile: Object.freeze({ id: p.id, auth_user_id: user.id, email: user.email || '', name: String(p.name || ''),
         role: ['admin', 'manager', 'general'].includes(p.role) ? p.role : 'general', store_id: p.store_id || null,
         store_ids: ids(p.store_ids), divisions: ids(p.divisions) }),
@@ -46,7 +47,7 @@
     }
     async function safeFetch(input, init) {
       const origin = checkConfig(), url = new URL(typeof input === 'string' ? input : input.url, origin);
-      if (url.origin !== origin || !/^\/(auth|rest)\/v1\//.test(url.pathname)) throw new AccessError('許可されていない接続先です。');
+      if (url.origin !== origin || (!/^\/(auth|rest)\/v1\//.test(url.pathname) && !(app==='sales'&&url.pathname==='/functions/v1/pray-invite-user'))) throw new AccessError('許可されていない接続先です。');
       const response=await fetchImpl(input, {...init,redirect:'error'});
       if(url.pathname==='/auth/v1/logout' && !response.ok)logoutHttpFailures++;
       return response;
@@ -301,6 +302,21 @@
       if(result?.month!==month||result.basis!=='daily.service_rows'||!Number.isFinite(Date.parse(result.as_of))||!Array.isArray(result.stores)||result.stores.length!==storeIds.length||new Set(result.stores.map(s=>s.store_id)).size!==storeIds.length||result.stores.some(s=>!storeIds.includes(s.store_id)||!/^[-]?\d+(?:\.\d+)?$/.test(s.total))||!/^[-]?\d+(?:\.\d+)?$/.test(result.total))throw new AccessError('締め集計の結果を確認できません。',502);
       return result;
     }
+    async function accountRequest(kind,action,input={}) {
+      if(app!=='sales'||!['invite','account','mail'].includes(kind)||!input||Array.isArray(input)||typeof input!=='object')throw new AccessError('無効な管理操作です。');
+      const supported={invite:['list','reserve_invite','save','revoke','set_delegate'],account:['list','save_user','set_admin'],mail:['send']};
+      if(!supported[kind].includes(action))throw new AccessError('許可されていない管理操作です。');
+      const start=generation;await refreshContext();
+      if(kind==='account'?!access?.access_admin.can_manage_access:!access?.access_admin.can_invite)throw new AccessError('この画面の権限がありません。');
+      const {session}=await verifiedSession();if(start!==generation||isSignedOut())throw new AccessError('ログイン状態が変わりました。',401);
+      const path=kind==='mail'?'/functions/v1/pray-invite-user':'/rest/v1/rpc/'+(kind==='invite'?'app_owner_admin_action':'app_account_admin_action');
+      const body=kind==='mail'?{email:input.email,name:input.name}:{p_action:action,p_input:input};
+      const response=await safeFetch(checkConfig()+path,{method:'POST',headers:{apikey:config.publishableKey,Authorization:`Bearer ${session.access_token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});
+      let data;try{data=await response.json();}catch{}
+      if(start!==generation||isSignedOut())throw new AccessError('ログイン状態が変わりました。',401);
+      if(!response.ok||!data){const error=new AccessError(kind==='mail'?'招待結果が確認できません。再送せず一覧を確認してください。':response.status===403?'権限の範囲外です。':response.status===409?'情報が変更されています。一覧を更新してください。':'操作を完了できません。入力と権限を確認してください。',response.status);error.code=data?.code;throw error;}
+      return data;
+    }
     async function adminRequest(method, params = {}) {
       const methods = {
         app_access_admin_list: [],
@@ -329,7 +345,7 @@
       }
       return result;
     }
-    return { dailyCloseSnapshot, signIn, restore, signOut, refreshContext, request, adminRequest, setAttendanceCell, readStoreDetails, saveCleaningMonthly, deleteCleaningMaster, canSchedule, canSales, assertSchedule, assertSales,
+    return { accountRequest, dailyCloseSnapshot, signIn, restore, signOut, refreshContext, request, adminRequest, setAttendanceCell, readStoreDetails, saveCleaningMonthly, deleteCleaningMaster, canSchedule, canSales, assertSchedule, assertSales,
       context: () => access, clear, isConfigured: () => config.enabled === true };
   }
   function revisionHeaders(value){if(!Number.isSafeInteger(value)||value<0)throw new AccessError('記録の版を確認できません。入力内容を控え、再読み込みして開き直してください。',409);return {'X-Pray-Expected-Revision':String(value)};}
