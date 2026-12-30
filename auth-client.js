@@ -259,6 +259,18 @@
       if(!response.ok||!Array.isArray(result))throw new AccessError('店舗情報の閲覧が許可されていません。',response.status||403);
       return result;
     }
+    async function saveCleaningMonthly(rows,expected){
+      if(app!=='sales'||!Array.isArray(rows)||!rows.length||!Array.isArray(expected)||expected.length!==rows.length)throw new AccessError('FMの保存対象を確認してください。');
+      await refreshContext();
+      for(const row of rows)assertSales(row.store_id,'cleaning',true);
+      const start=generation,{session}=await verifiedSession();
+      if(start!==generation)throw new AccessError('ログイン状態が変わりました。',401);
+      const response=await safeFetch(checkConfig()+'/rest/v1/rpc/app_cleaning_monthly_save',{method:'POST',headers:{apikey:config.publishableKey,Authorization:`Bearer ${session.access_token}`,'Content-Type':'application/json'},body:JSON.stringify({p_rows:rows,p_expected:expected})});
+      let result;try{result=await response.json();}catch{}
+      if(start!==generation)throw new AccessError('ログイン状態が変わりました。',401);
+      if(!response.ok||!Array.isArray(result)){const error=new AccessError(response.status===409?'FM売上が他の人によって変更されています。入力を控えて再読み込みしてください。':'FM売上の保存結果を確認できません。最新データを確認してください。',response.status);error.code=result?.code;throw error;}
+      return result;
+    }
     async function deleteCleaningMaster(masterId) {
       if(app!=='sales'||typeof masterId!=='string'||!masterId)throw new AccessError('削除対象を確認してください。');
       await refreshContext();
@@ -317,7 +329,7 @@
       }
       return result;
     }
-    return { dailyCloseSnapshot, signIn, restore, signOut, refreshContext, request, adminRequest, setAttendanceCell, readStoreDetails, deleteCleaningMaster, canSchedule, canSales, assertSchedule, assertSales,
+    return { dailyCloseSnapshot, signIn, restore, signOut, refreshContext, request, adminRequest, setAttendanceCell, readStoreDetails, saveCleaningMonthly, deleteCleaningMaster, canSchedule, canSales, assertSchedule, assertSales,
       context: () => access, clear, isConfigured: () => config.enabled === true };
   }
   function revisionHeaders(value){if(!Number.isSafeInteger(value)||value<0)throw new AccessError('記録の版を確認できません。入力内容を控え、再読み込みして開き直してください。',409);return {'X-Pray-Expected-Revision':String(value)};}
