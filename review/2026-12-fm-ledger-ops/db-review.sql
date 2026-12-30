@@ -75,7 +75,7 @@ CREATE FUNCTION restoration_private.fm_ledger_manage(p_action text,p_input jsonb
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
 DECLARE root public.cleaning_masters%ROWTYPE; target public.cleaning_masters%ROWTYPE; item public.cleaning_masters%ROWTYPE; parent public.cleaning_masters%ROWTYPE; actual jsonb; ids text[]; ordered text[]; effective text; dest text; newroot text; newid text; i integer; j integer; direction integer; swapid text;
 BEGIN
- IF p_action NOT IN ('archive','move','reorder') OR jsonb_typeof(p_input) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Invalid operation' USING ERRCODE='22023'; END IF;
+ IF p_action IS NULL OR p_action NOT IN ('archive','move','reorder') OR jsonb_typeof(p_input) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Invalid operation' USING ERRCODE='22023'; END IF;
  PERFORM pg_catalog.pg_advisory_xact_lock(781923,1);
  PERFORM 1 FROM restoration_private.release_state WHERE singleton FOR SHARE;
  PERFORM 1 FROM restoration_private.principals WHERE auth_user_id=auth.uid() FOR SHARE;
@@ -171,4 +171,13 @@ BEGIN
  RETURN to_jsonb(saved);
 END $$;
 
+DO $verify$ BEGIN
+IF (SELECT count(*) FROM public.cleaning_masters)<>(SELECT count(*) FROM restoration_private.fm_ledger_ops_backup_masters)
+OR (SELECT count(*) FROM public.cleaning_monthly)<>(SELECT count(*) FROM restoration_private.fm_ledger_ops_backup_monthly)
+OR EXISTS((SELECT to_jsonb(a)-'valid_from_month'-'valid_until_month'-'moved_from_id' FROM public.cleaning_masters a EXCEPT SELECT to_jsonb(a) FROM restoration_private.fm_ledger_ops_backup_masters a) UNION ALL (SELECT to_jsonb(a) FROM restoration_private.fm_ledger_ops_backup_masters a EXCEPT SELECT to_jsonb(a)-'valid_from_month'-'valid_until_month'-'moved_from_id' FROM public.cleaning_masters a))
+OR EXISTS((SELECT to_jsonb(a) FROM public.cleaning_monthly a EXCEPT SELECT to_jsonb(a) FROM restoration_private.fm_ledger_ops_backup_monthly a) UNION ALL (SELECT to_jsonb(a) FROM restoration_private.fm_ledger_ops_backup_monthly a EXCEPT SELECT to_jsonb(a) FROM public.cleaning_monthly a))
+OR has_table_privilege('authenticated','restoration_private.fm_ledger_ops_backup_monthly','SELECT') OR has_table_privilege('anon','restoration_private.fm_ledger_ops_backup_masters','SELECT')
+OR has_function_privilege('anon','public.app_fm_ledger_manage(text,jsonb)','EXECUTE') OR has_table_privilege('authenticated','public.cleaning_masters','DELETE') OR has_table_privilege('authenticated','public.cleaning_monthly','DELETE')
+THEN RAISE EXCEPTION 'Original or permission verification failed'; END IF;
+END $verify$;
 COMMIT;
